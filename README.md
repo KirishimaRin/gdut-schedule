@@ -2,7 +2,7 @@
 
 一个面向广东工业大学（GDUT）学生的本地优先（Local-First）Android 课表、考试、事项 DDL 与成绩管理 App，纯原生 Java 桥接 + 本地 WebView 界面，零后端依赖。
 
-**当前版本**：`v3.0.3.1`（`versionCode 54`）
+**当前版本**：`v3.0.3.1`（`versionCode 55`）
 
 ---
 

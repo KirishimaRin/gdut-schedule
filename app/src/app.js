@@ -4842,7 +4842,6 @@ window.__gdutHandleBack = () => {
 };
 
 const APP_UPDATE_STORAGE_KEY = "gdut-app-update-meta-v1";
-const APP_UPDATE_SILENT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const appUpdateState = {
   checking: false,
   downloading: false,
@@ -5252,22 +5251,10 @@ function initAppUpdateChecker() {
   elements.appUpdateBrowserBtn?.addEventListener("click", openUpdateReleaseInBrowser);
 
   if (!window.GDUTSchedule?.checkAppUpdate) return;
-  let shouldSilentCheck = true;
-  try {
-    const saved = JSON.parse(localStorage.getItem(APP_UPDATE_STORAGE_KEY) || "null");
-    if (saved && Number.isFinite(saved.checkedAt)) {
-      if (Date.now() - saved.checkedAt < APP_UPDATE_SILENT_INTERVAL_MS && !saved.hasUpdate) {
-        shouldSilentCheck = false;
-      }
-    }
-  } catch {
-    // Run silent check safely.
-  }
-  if (shouldSilentCheck) {
-    window.setTimeout(() => {
-      requestAppUpdateCheck({ silent: true });
-    }, 4000);
-  }
+  // Always perform a quiet background check once on every app launch (after first paint settles).
+  window.setTimeout(() => {
+    requestAppUpdateCheck({ silent: true });
+  }, 4000);
 }
 
 
