@@ -184,32 +184,48 @@
         </section>
 
         <section id="grades-view" class="view-panel hidden" aria-label="成绩">
-          <section class="grade-hero">
-            <div class="grade-hero-copy">
-              <p class="card-kicker">ALL SEMESTERS · 全学期成绩档案</p>
-              <h2>累计平均绩点</h2>
-              <div class="grade-hero-value">
-                <strong id="grade-cumulative-gpa">—</strong>
-                <span>按学分加权</span>
+          <section class="grade-hero grade-hero-clean">
+            <div class="grade-hero-head">
+              <div class="grade-hero-copy">
+                <p id="grade-hero-kicker" class="card-kicker">累计加权平均绩点（GPA）</p>
+                <div class="grade-hero-value">
+                  <strong id="grade-cumulative-gpa">—</strong>
+                </div>
+                <p id="grade-cumulative-detail" class="grade-hero-detail">
+                  同步后按学校返回的课程绩点与学分计算
+                </p>
               </div>
-              <p id="grade-cumulative-detail" class="grade-hero-detail">
-                同步后按学校返回的课程绩点与学分计算
-              </p>
+              <div class="grade-hero-side">
+                <button
+                  id="grade-refresh"
+                  class="round-button grade-refresh"
+                  type="button"
+                  aria-label="刷新成绩"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20 11a8.1 8.1 0 0 0-15.2-4M4 4v5h5m-5 4a8.1 8.1 0 0 0 15.2 4M20 20v-5h-5" />
+                  </svg>
+                </button>
+              </div>
             </div>
-            <div class="grade-hero-side">
-              <button
-                id="grade-refresh"
-                class="round-button grade-refresh"
-                type="button"
-                aria-label="刷新成绩"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20 11a8.1 8.1 0 0 0-15.2-4M4 4v5h5m-5 4a8.1 8.1 0 0 0 15.2 4M20 20v-5h-5" />
-                </svg>
-              </button>
-              <div class="grade-stamp" aria-hidden="true">
-                <span>GPA</span>
-                <small>WEIGHTED</small>
+            <div id="grade-nature-filter" class="grade-nature-filter" role="tablist" aria-label="按课程性质筛选">
+              <span class="grade-nature-thumb" aria-hidden="true"></span>
+              <button class="grade-nature-btn is-active" type="button" role="tab" aria-selected="true" data-grade-nature="all">全部</button>
+              <button class="grade-nature-btn" type="button" role="tab" aria-selected="false" data-grade-nature="required">只看必修</button>
+              <button class="grade-nature-btn" type="button" role="tab" aria-selected="false" data-grade-nature="elective">只看选修</button>
+            </div>
+            <div class="grade-hero-stats">
+              <div class="grade-stat-tile">
+                <span>参与学分</span>
+                <b id="grade-stat-credits">—</b>
+              </div>
+              <div class="grade-stat-tile">
+                <span>已出课程</span>
+                <b id="grade-stat-courses">0 门</b>
+              </div>
+              <div class="grade-stat-tile">
+                <span>含卷面明细</span>
+                <b id="grade-stat-details">0 门</b>
               </div>
             </div>
           </section>
@@ -224,14 +240,24 @@
             连接学校教务
           </button>
 
+          <div id="grade-term-nav-card" class="grade-term-nav-card hidden">
+            <div class="grade-term-nav-head">
+              <span>按学期切换</span>
+              <span>支持横滑切换</span>
+            </div>
+            <div id="grade-term-chips" class="grade-term-chips" role="tablist" aria-label="学期筛选"></div>
+          </div>
+
+          <div id="grade-semester-viewport" class="grade-semester-viewport">
+            <div id="grade-semester-list" class="grade-semester-list" aria-live="polite"></div>
+          </div>
+
           <aside class="grade-rule-note">
             <strong>绩点口径</strong>
             <span>
-              学期及累计平均绩点均按学校接口返回的课程绩点 × 学分加权；未返回数值绩点或学分的课程会保留成绩，但不计入平均绩点。
+              学期及累计平均绩点均按学校接口返回的课程绩点 × 学分加权；未返回数值绩点或学分的课程会保留成绩，但不计入平均绩点。点击含分项课程可展开查看平时/实验/期中/期末卷面构成与占比。
             </span>
           </aside>
-
-          <div id="grade-semester-list" class="grade-semester-list" aria-live="polite"></div>
         </section>
 
         <section id="personalize-view" class="view-panel hidden" aria-label="自定义">
@@ -475,7 +501,7 @@
               </svg>
             </div>
             <div>
-              <p class="card-kicker">广东工业大学 · v3.0.2</p>
+              <p class="card-kicker">广东工业大学 · v3.0.3</p>
               <h2>我的课表</h2>
               <p id="account-status" class="profile-status">未连接学校教务</p>
             </div>
@@ -487,6 +513,19 @@
               <span id="mine-permission-banner-sub">开启后，不打开 App 也能准时收到课前与考试提醒。</span>
             </div>
             <button id="mine-permission-banner-action" class="permission-banner-btn" type="button">去修复</button>
+          </section>
+
+          <section id="app-update-card" class="settings-card compact-card app-update-card">
+            <div class="app-update-row">
+              <div class="app-update-copy">
+                <div class="app-update-title-line">
+                  <strong>应用版本与更新</strong>
+                  <span id="app-update-pill" class="count-pill">v3.0.3</span>
+                </div>
+                <p id="app-update-sub" class="settings-copy compact-copy">支持国内 CDN 通道检测新版本并一键安装</p>
+              </div>
+              <button id="app-update-check-btn" class="quiet-button" type="button">检查更新</button>
+            </div>
           </section>
 
           <section class="settings-card">
@@ -806,9 +845,12 @@
         <span>成绩</span>
       </button>
       <button class="dock-item" data-view="mine" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 20a7 7 0 0 1 14 0" />
-        </svg>
+        <span class="dock-icon-badge-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 20a7 7 0 0 1 14 0" />
+          </svg>
+          <span id="dock-mine-dot" class="dock-red-dot hidden" aria-hidden="true"></span>
+        </span>
         <span>我的</span>
       </button>
       <button class="dock-item" data-view="personalize" type="button">
@@ -1582,6 +1624,53 @@
           <button id="picker-clear" class="quiet-button hidden" type="button">清除</button>
           <button id="picker-cancel" class="quiet-button" type="button">取消</button>
           <button id="picker-confirm" class="primary-button" type="button">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="app-update-dialog"
+      class="dialog-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="app-update-dialog-title"
+    >
+      <div class="dialog app-update-dialog">
+        <div class="dialog-head">
+          <div>
+            <p id="app-update-dialog-kicker" class="card-kicker">发现新版本</p>
+            <h2 id="app-update-dialog-title">广工课表更新</h2>
+          </div>
+          <button id="close-app-update-dialog" class="dialog-close" type="button" aria-label="关闭更新弹窗">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6 18 18M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <p id="app-update-dialog-meta" class="app-update-dialog-meta"></p>
+        <div id="app-update-notes-box" class="app-update-notes-box">
+          <ul id="app-update-notes-list"></ul>
+        </div>
+        <div id="app-update-progress" class="app-update-progress hidden" aria-live="polite">
+          <div class="app-update-progress-head">
+            <span id="app-update-progress-status">正在下载更新…</span>
+            <strong id="app-update-progress-pct">0%</strong>
+          </div>
+          <div class="app-update-progress-track">
+            <div id="app-update-progress-fill" class="app-update-progress-fill"></div>
+          </div>
+          <div class="app-update-progress-meta">
+            <span id="app-update-progress-bytes">0 KB</span>
+            <span id="app-update-progress-verify">完成后自动校验 SHA-256</span>
+          </div>
+        </div>
+        <p id="app-update-dialog-error" class="inline-error" aria-live="polite"></p>
+        <div id="app-update-actions" class="app-update-actions">
+          <button id="app-update-browser-btn" class="quiet-button" type="button">浏览器下载</button>
+          <button id="app-update-download-btn" class="primary-button" type="button">立即更新</button>
+        </div>
+        <div id="app-update-busy-actions" class="app-update-actions hidden">
+          <button id="app-update-cancel-btn" class="quiet-button" type="button">取消下载</button>
         </div>
       </div>
     </div>

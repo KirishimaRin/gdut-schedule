@@ -17,6 +17,7 @@
     ".exam-card",
     ".task-card",
     ".grade-hero",
+    ".grade-term-nav-card",
     ".grade-rule-note",
     ".grade-semester",
     ".custom-hero",

@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   calculateWeightedGpa,
+  filterGradesByNature,
   formatGradeGpa,
+  gradeNature,
   groupGradesBySemester,
   normalizeGrades,
   parseGradeResponse,
@@ -256,4 +258,82 @@ test("gradeDedupeKey preserves distinct course codes with identical name and sco
     row({ kcmc: "专业实验", kcbh: "CS101", xnxqdm: "202501", zcj: "90", cjjd: "4.0", xf: "1.0" }),
   ]);
   assert.equal(grades.length, 2);
+});
+
+test("normalizes split-score breakdown fields (cj1-cj4 / bl1-bl4), survives cache reload, and counts detailCount", () => {
+  const parsed = parseGradeResponse(
+    JSON.stringify({
+      rows: [
+        row({
+          kcmc: "现代通信网",
+          kcbh: "TMP5943",
+          zcj: "86",
+          cjjd: "3.6",
+          xf: "2.0",
+          cj1: "96",
+          bl1: "20",
+          cj2: "95",
+          bl2: "20",
+          cj3: "",
+          bl3: "",
+          cj4: "80",
+          bl4: "60",
+          lcjteaxm: "赖峻",
+          cjsj: "2026-12-05 08:44:46",
+        }),
+        row({
+          kcmc: "工程实训",
+          kcbh: "PRJ1008",
+          zcj: "优秀",
+          cjjd: "4.5",
+          xf: "1.5",
+        }),
+      ],
+      total: 2,
+    }),
+  );
+  assert.equal(parsed.grades.length, 2);
+  const comm = parsed.grades[0];
+  assert.equal(comm.teacher, "赖峻");
+  assert.equal(comm.publishedAt, "2026-12-05 08:44:46");
+  assert.deepEqual(comm.splits, [
+    { key: "usual", label: "平时", score: "96", ratio: 20 },
+    { key: "lab", label: "实验", score: "95", ratio: 20 },
+    { key: "final", label: "期末卷面", score: "80", ratio: 60 },
+  ]);
+  assert.deepEqual(parsed.grades[1].splits, []);
+
+  // Survives cache reload via normalizeGrades
+  const reloaded = normalizeGrades(JSON.parse(JSON.stringify(parsed.grades)));
+  assert.deepEqual(reloaded[0].splits, comm.splits);
+  assert.equal(reloaded[0].teacher, "赖峻");
+
+  const summary = summarizeGradeData(reloaded);
+  assert.equal(summary.detailCount, 1);
+});
+
+test("classifies required vs elective courses and calculates separate GPAs", () => {
+  const parsed = parseGradeResponse(
+    JSON.stringify({
+      rows: [
+        row({ cjdm: "R1", kcmc: "通信原理", xdfsmc: "必修", xf: "3.0", cjjd: "3.4", zcj: "84" }),
+        row({ cjdm: "R2", kcmc: "数字信号处理", xdfsmc: "专业必修", xf: "3.0", cjjd: "4.0", zcj: "90" }),
+        row({ cjdm: "E1", kcmc: "爱情心理学", xdfsmc: "选修", xf: "1.5", cjjd: "4.6", zcj: "96" }),
+        row({ cjdm: "E2", kcmc: "现代艺术鉴赏", xdfsmc: "公选", xf: "1.5", cjjd: "4.2", zcj: "92" }),
+      ],
+      total: 4,
+    }),
+  );
+
+  assert.equal(gradeNature(parsed.grades[0]), "required");
+  assert.equal(gradeNature(parsed.grades[1]), "required");
+  assert.equal(gradeNature(parsed.grades[2]), "elective");
+  assert.equal(gradeNature(parsed.grades[3]), "elective");
+
+  const requiredSummary = summarizeGradeData(filterGradesByNature(parsed.grades, "required"));
+  const electiveSummary = summarizeGradeData(filterGradesByNature(parsed.grades, "elective"));
+  assert.equal(requiredSummary.courseCount, 2);
+  assert.equal(formatGradeGpa(requiredSummary.cumulative.gpa), "3.700");
+  assert.equal(electiveSummary.courseCount, 2);
+  assert.equal(formatGradeGpa(electiveSummary.cumulative.gpa), "4.400");
 });

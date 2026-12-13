@@ -630,7 +630,7 @@ test("buildCalendarSyncEvents includes pending DDLs with 2h sprint + 09:00 miles
     {
       id: "task-done",
       title: "已交作业",
-      dueDate: "2026-12-15",
+      dueDate: "2099-12-15",
       dueTime: "23:59",
       done: true,
       milestones: ["1d", "0d"],
@@ -639,7 +639,7 @@ test("buildCalendarSyncEvents includes pending DDLs with 2h sprint + 09:00 miles
       id: "task-open",
       title: "嵌入式实验报告",
       course: "嵌入式系统",
-      dueDate: "2026-12-12",
+      dueDate: "2099-12-12",
       dueTime: "23:59",
       done: false,
       milestones: ["1d", "0d"],
@@ -650,7 +650,7 @@ test("buildCalendarSyncEvents includes pending DDLs with 2h sprint + 09:00 miles
     includeCourses: false,
     includeExams: false,
     includeTasks: true,
-    now: new Date(2026, 11, 10, 14, 0),
+    now: new Date(2099, 11, 10, 14, 0),
   });
   assert.equal(events.length, 1);
   assert.equal(events[0].kind, "task");

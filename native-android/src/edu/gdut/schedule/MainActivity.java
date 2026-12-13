@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
     private static final String WEEK_PAGE_PREFIX = BASE_URL + "/xsgrkbcx!getXsgrbkList.action?xnxqdm=";
     private static final String EXAM_API = BASE_URL + "/xsksap!getDataList.action";
     private static final String GRADE_API = BASE_URL + "/xskccjxx!getDataList.action";
+    private static final String GRADE_DETAIL_API = BASE_URL + "/xscjsq!getCjDataList.action";
     private static final Pattern DEFAULT_WEEK =
         Pattern.compile("var\\s+val\\s*=\\s*''\\s*\\|\\|\\s*'(\\d{1,2})'");
     private static final int LOGIN_REQUEST = 3101;
@@ -92,6 +93,11 @@ public class MainActivity extends Activity {
     private String pendingCalendarAction;
     private String pendingCalendarPayload;
     private String pendingCalendarRequestId;
+    private volatile java.util.concurrent.atomic.AtomicBoolean activeUpdateCancel;
+    private volatile boolean pendingInstallAfterPermission;
+    private volatile boolean pendingInstallFromNotification;
+    private volatile boolean activityResumed;
+    private volatile boolean updateDownloading;
     private String deferredEventName;
     private JSONObject deferredEventDetail;
     private boolean customBackgroundActive;
@@ -138,6 +144,15 @@ public class MainActivity extends Activity {
             pendingBackgroundRequestId = savedInstanceState.getString("pendingBackgroundRequestId");
             pendingWidgetBgRequestId = savedInstanceState.getString("pendingWidgetBgRequestId");
             pendingIcsFilePath = savedInstanceState.getString("pendingIcsFilePath");
+        }
+        Intent launchIntent = getIntent();
+        if (launchIntent != null
+            && launchIntent.getBooleanExtra(AppUpdateHelper.EXTRA_INSTALL_PENDING_UPDATE, false)) {
+            pendingInstallFromNotification = true;
+            launchIntent.removeExtra(AppUpdateHelper.EXTRA_INSTALL_PENDING_UPDATE);
+        } else if (!updateDownloading) {
+            Context appContext = getApplicationContext();
+            submitSchedulerTask(() -> AppUpdateHelper.cancelDownloadNotification(appContext));
         }
         configureWindow();
         configureWebView();
@@ -845,6 +860,179 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void checkAppUpdate(String requestId) {
+            if (requestId == null || !requestId.matches("upd-\\d{12,18}(?:-\\d{1,6})?")) return;
+            WebView view = webView;
+            if (view == null) return;
+            view.post(
+                () -> {
+                    if (destroyed || !isTrustedPage()) return;
+                    Context appContext = getApplicationContext();
+                    submitTask(
+                        executor,
+                        () -> {
+                            JSONObject result = AppUpdateHelper.checkForUpdate(appContext);
+                            try {
+                                result.put("requestId", requestId);
+                                result.put("action", "check");
+                            } catch (Exception ignored) {}
+                            dispatchCustomEvent("gdut-app-update", result);
+                        }
+                    );
+                }
+            );
+        }
+
+        @JavascriptInterface
+        public void downloadAppUpdate(String requestId, String urlsJson, String expectedSha256) {
+            if (requestId == null || !requestId.matches("upd-\\d{12,18}(?:-\\d{1,6})?")) return;
+            WebView view = webView;
+            if (view == null) return;
+            view.post(
+                () -> {
+                    if (destroyed || !isTrustedPage()) return;
+                    java.util.List<String> urls = new java.util.ArrayList<>();
+                    try {
+                        JSONArray arr = new JSONArray(urlsJson == null ? "[]" : urlsJson);
+                        for (int i = 0; i < arr.length(); i++) {
+                            String u = arr.optString(i, "").trim();
+                            if (u.startsWith("https://")) urls.add(u);
+                        }
+                    } catch (Exception ignored) {}
+                    java.util.concurrent.atomic.AtomicBoolean prev = activeUpdateCancel;
+                    if (prev != null) prev.set(true);
+                    java.util.concurrent.atomic.AtomicBoolean cancelFlag =
+                        new java.util.concurrent.atomic.AtomicBoolean(false);
+                    activeUpdateCancel = cancelFlag;
+                    updateDownloading = true;
+                    Context appContext = getApplicationContext();
+                    AppUpdateHelper.showDownloadNotification(appContext, 0, "正在连接下载通道…");
+                    final long[] lastNotifMs = new long[] { 0L };
+                    submitTask(
+                        AppUpdateHelper.DOWNLOAD_EXECUTOR,
+                        () -> {
+                            JSONObject res;
+                            try {
+                                res = AppUpdateHelper.downloadAndVerifyApk(
+                                    appContext,
+                                    urls,
+                                    expectedSha256,
+                                    cancelFlag,
+                                    (percent, downloaded, total, statusText) -> {
+                                        long now = System.currentTimeMillis();
+                                        if (now - lastNotifMs[0] >= 420L || percent >= 100) {
+                                            lastNotifMs[0] = now;
+                                            AppUpdateHelper.showDownloadNotification(
+                                                appContext,
+                                                percent,
+                                                statusText
+                                            );
+                                        }
+                                        JSONObject prog = new JSONObject();
+                                        try {
+                                            prog.put("requestId", requestId);
+                                            prog.put("action", "progress");
+                                            prog.put("percent", percent);
+                                            prog.put("downloadedBytes", downloaded);
+                                            prog.put("totalBytes", total);
+                                            prog.put("statusText", statusText);
+                                        } catch (Exception ignored) {}
+                                        dispatchCustomEvent("gdut-app-update", prog);
+                                    }
+                                );
+                            } finally {
+                                if (activeUpdateCancel == cancelFlag) {
+                                    updateDownloading = false;
+                                }
+                            }
+                            if (res.optBoolean("ok", false)) {
+                                if (!destroyed && activityResumed) {
+                                    AppUpdateHelper.cancelDownloadNotification(appContext);
+                                    runOnUiThread(
+                                        () -> {
+                                            String installState = AppUpdateHelper.launchInstaller(MainActivity.this);
+                                            if ("need_install_permission".equals(installState)) {
+                                                pendingInstallAfterPermission = true;
+                                            }
+                                            try {
+                                                res.put("requestId", requestId);
+                                                res.put("action", "download");
+                                                res.put("installState", installState);
+                                            } catch (Exception ignored) {}
+                                            dispatchCustomEvent("gdut-app-update", res);
+                                        }
+                                    );
+                                } else {
+                                    AppUpdateHelper.showReadyToInstallNotification(appContext);
+                                    try {
+                                        res.put("requestId", requestId);
+                                        res.put("action", "download");
+                                        res.put("installState", "ready_background");
+                                    } catch (Exception ignored) {}
+                                    dispatchCustomEvent("gdut-app-update", res);
+                                }
+                            } else {
+                                AppUpdateHelper.cancelDownloadNotification(appContext);
+                                try {
+                                    res.put("requestId", requestId);
+                                    res.put("action", "download");
+                                } catch (Exception ignored) {}
+                                dispatchCustomEvent("gdut-app-update", res);
+                            }
+                        }
+                    );
+                }
+            );
+        }
+
+        @JavascriptInterface
+        public void cancelAppUpdateDownload() {
+            java.util.concurrent.atomic.AtomicBoolean flag = activeUpdateCancel;
+            if (flag != null) flag.set(true);
+            updateDownloading = false;
+            AppUpdateHelper.cancelDownloadNotification(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public boolean installPendingAppUpdate() {
+            if (destroyed || !pageTrusted) return false;
+            runOnUiThread(
+                () -> {
+                    if (destroyed) return;
+                    String installState = AppUpdateHelper.launchInstaller(MainActivity.this);
+                    if ("need_install_permission".equals(installState)) {
+                        pendingInstallAfterPermission = true;
+                    }
+                    JSONObject detail = new JSONObject();
+                    try {
+                        detail.put("action", "install");
+                        detail.put("ok", "launched".equals(installState));
+                        detail.put("installState", installState);
+                    } catch (Exception ignored) {}
+                    dispatchCustomEvent("gdut-app-update", detail);
+                }
+            );
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean openExternalUrl(String url) {
+            if (url == null || !url.startsWith("https://")) return false;
+            if (destroyed || !pageTrusted) return false;
+            runOnUiThread(
+                () -> {
+                    if (destroyed) return;
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                    } catch (Exception ignored) {}
+                }
+            );
+            return true;
+        }
+
+        @JavascriptInterface
         public void requestFocusStatus(String requestId) {
             if (requestId == null || !requestId.matches("focus-\\d{12,18}(?:-\\d{1,6})?")) return;
             WebView view = webView;
@@ -1323,6 +1511,7 @@ public class MainActivity extends Activity {
                                     if (total >= 0 && rows.length() >= total) break;
                                     if (total < 0 && pageCount < Math.min(activePageSize, 50)) break;
                                 }
+                                mergeGradeSplitDetails(rows);
                                 JSONObject result = new JSONObject();
                                 result.put("rows", rows);
                                 result.put("total", total >= 0 ? total : rows.length());
@@ -1341,6 +1530,105 @@ public class MainActivity extends Activity {
                     );
                 }
             );
+        }
+    }
+
+    private void mergeGradeSplitDetails(JSONArray gradeRows) {
+        if (gradeRows == null || gradeRows.length() == 0) return;
+        try {
+            JSONArray detailRows = new JSONArray();
+            int total = -1;
+            int pageSize = 500;
+            for (int page = 1; page <= 50; page++) {
+                JSONObject pageData = null;
+                if (page == 1) {
+                    int[] sizes = { 500, 100 };
+                    for (int reqSize : sizes) {
+                        try {
+                            String response = requestPost(
+                                GRADE_DETAIL_API,
+                                "xnxqdm=&page=1&rows=" + reqSize + "&sort=cjdm&order=desc",
+                                BASE_URL + "/xscjsq!cjsqCjList.action"
+                            );
+                            JSONObject parsed = parseJsonObjectResponse(response);
+                            if (parsed.optJSONArray("rows") != null) {
+                                pageData = parsed;
+                                pageSize = reqSize;
+                                break;
+                            }
+                        } catch (Exception ignored) {
+                            // Try smaller page size fallback.
+                        }
+                    }
+                    if (pageData == null) return;
+                } else {
+                    String response = requestPost(
+                        GRADE_DETAIL_API,
+                        "xnxqdm=&page=" + page + "&rows=" + pageSize + "&sort=cjdm&order=desc",
+                        BASE_URL + "/xscjsq!cjsqCjList.action"
+                    );
+                    pageData = parseJsonObjectResponse(response);
+                }
+                int reportedTotal = pageData.optInt("total", -1);
+                if (reportedTotal >= 0) total = reportedTotal;
+                JSONArray pageRows = pageData.optJSONArray("rows");
+                int pageCount = pageRows == null ? 0 : pageRows.length();
+                for (int i = 0; i < pageCount; i++) {
+                    detailRows.put(pageRows.get(i));
+                }
+                if (pageCount == 0) break;
+                if (total >= 0 && detailRows.length() >= total) break;
+                if (total < 0 && pageCount < Math.min(pageSize, 50)) break;
+            }
+            if (detailRows.length() == 0) return;
+
+            java.util.HashMap<String, JSONObject> byCode = new java.util.HashMap<>();
+            java.util.HashMap<String, JSONObject> byCourse = new java.util.HashMap<>();
+            for (int i = 0; i < detailRows.length(); i++) {
+                JSONObject detail = detailRows.optJSONObject(i);
+                if (detail == null) continue;
+                String cjdm = detail.optString("cjdm", "").trim();
+                if (!cjdm.isEmpty() && !byCode.containsKey(cjdm)) {
+                    byCode.put(cjdm, detail);
+                }
+                String fallbackKey =
+                    detail.optString("xnxqdm", "").trim()
+                        + "|"
+                        + detail.optString("kcbh", "").trim()
+                        + "|"
+                        + detail.optString("kcmc", "").trim();
+                if (!fallbackKey.equals("||") && !byCourse.containsKey(fallbackKey)) {
+                    byCourse.put(fallbackKey, detail);
+                }
+            }
+
+            String[] splitKeys = {
+                "cj1", "bl1", "cj2", "bl2", "cj3", "bl3", "cj4", "bl4", "lcjteaxm", "cjsj",
+            };
+            for (int i = 0; i < gradeRows.length(); i++) {
+                JSONObject row = gradeRows.optJSONObject(i);
+                if (row == null) continue;
+                String cjdm = row.optString("cjdm", "").trim();
+                JSONObject match = !cjdm.isEmpty() ? byCode.get(cjdm) : null;
+                if (match == null) {
+                    String fallbackKey =
+                        row.optString("xnxqdm", "").trim()
+                            + "|"
+                            + row.optString("kcbh", "").trim()
+                            + "|"
+                            + row.optString("kcmc", "").trim();
+                    match = byCourse.get(fallbackKey);
+                }
+                if (match == null) continue;
+                for (String key : splitKeys) {
+                    String val = match.optString(key, "").trim();
+                    if (!val.isEmpty() && row.optString(key, "").trim().isEmpty()) {
+                        row.put(key, val);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Split-score details are best-effort; never fail main grade sync.
         }
     }
 
@@ -1913,7 +2201,11 @@ public class MainActivity extends Activity {
     }
 
     private String requestPost(String address, String body) throws Exception {
-        return request(address, "POST", body);
+        return request(address, "POST", body, null);
+    }
+
+    private String requestPost(String address, String body, String referer) throws Exception {
+        return request(address, "POST", body, referer);
     }
 
     private static boolean isHtmlResponse(String response) {
@@ -1939,6 +2231,10 @@ public class MainActivity extends Activity {
     }
 
     private String request(String address, String method, String body) throws Exception {
+        return request(address, method, body, null);
+    }
+
+    private String request(String address, String method, String body, String referer) throws Exception {
         String cookie = CookieManager.getInstance().getCookie(BASE_URL + "/");
         if (cookie == null || cookie.isEmpty()) {
             throw new IllegalStateException(SESSION_EXPIRED_MESSAGE);
@@ -1961,6 +2257,9 @@ public class MainActivity extends Activity {
                 connection.setRequestProperty("Accept", "application/json,text/plain,*/*");
                 connection.setRequestProperty("Cookie", cookie);
                 connection.setRequestProperty("X-Requested-With", "XMLHttpRequest");
+                if (referer != null && !referer.isEmpty()) {
+                    connection.setRequestProperty("Referer", referer);
+                }
                 connection.setInstanceFollowRedirects(false);
                 if ("POST".equals(method)) {
                     byte[] payload = (currentBody == null ? "" : currentBody).getBytes(StandardCharsets.UTF_8);
@@ -2158,6 +2457,10 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         if (intent != null) {
             setIntent(intent);
+            if (intent.getBooleanExtra(AppUpdateHelper.EXTRA_INSTALL_PENDING_UPDATE, false)) {
+                pendingInstallFromNotification = true;
+                intent.removeExtra(AppUpdateHelper.EXTRA_INSTALL_PENDING_UPDATE);
+            }
         }
         WebView view = webView;
         if (destroyed || view == null || !pageTrusted || !pageFinishedOnce) return;
@@ -2173,6 +2476,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         WebView view = webView;
         if (destroyed || view == null) return;
         if (WidgetDataStore.hasCompletedTaskIds(this)) {
@@ -2184,8 +2488,33 @@ public class MainActivity extends Activity {
         if (pageTrusted && pageFinishedOnce) {
             notifyFocusStatusChanged();
         }
+        if (pendingInstallFromNotification) {
+            pendingInstallFromNotification = false;
+            AppUpdateHelper.cancelDownloadNotification(getApplicationContext());
+            dispatchUpdateInstallLaunch();
+        } else if (pendingInstallAfterPermission) {
+            pendingInstallAfterPermission = false;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || getPackageManager().canRequestPackageInstalls()) {
+                dispatchUpdateInstallLaunch();
+            }
+        }
         view.removeCallbacks(resumeRestoreTask);
         view.postDelayed(resumeRestoreTask, 2000L);
+    }
+
+    private void dispatchUpdateInstallLaunch() {
+        String installState = AppUpdateHelper.launchInstaller(this);
+        if ("need_install_permission".equals(installState)) {
+            pendingInstallAfterPermission = true;
+        }
+        JSONObject detail = new JSONObject();
+        try {
+            detail.put("action", "install");
+            detail.put("ok", "launched".equals(installState));
+            detail.put("installState", installState);
+        } catch (Exception ignored) {}
+        dispatchCustomEvent("gdut-app-update", detail);
     }
 
     private void notifyFocusStatusChanged() {
@@ -2302,6 +2631,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        activityResumed = false;
         WebView view = webView;
         if (view != null) {
             view.removeCallbacks(resumeRestoreTask);
@@ -2324,6 +2654,10 @@ public class MainActivity extends Activity {
                         runOnUiThread(
                             () -> {
                                 if (destroyed || isFinishing() || isDestroyed()) return;
+                                if (updateDownloading) {
+                                    moveTaskToBack(true);
+                                    return;
+                                }
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     finish();
                                 } else {

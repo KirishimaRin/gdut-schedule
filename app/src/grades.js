@@ -16,7 +16,56 @@ const GRADE_FIELDS = {
   scoreCode: ["cjdm", "scoreCode"],
   scoreNote: ["cjbzmc", "scoreNote"],
   note: ["bz", "note"],
+  teacher: ["lcjteaxm", "teacher"],
+  publishedAt: ["cjsj", "publishedAt"],
 };
+
+const SPLIT_SPECS = [
+  { key: "usual", label: "平时", scoreField: "cj1", ratioField: "bl1" },
+  { key: "lab", label: "实验", scoreField: "cj2", ratioField: "bl2" },
+  { key: "mid", label: "期中", scoreField: "cj3", ratioField: "bl3" },
+  { key: "final", label: "期末卷面", scoreField: "cj4", ratioField: "bl4" },
+];
+
+function normalizeGradeSplits(record) {
+  if (Array.isArray(record?.splits)) {
+    const cleaned = [];
+    for (const item of record.splits) {
+      if (!item || typeof item !== "object") continue;
+      const key = cleanGradeText(item.key);
+      const label = cleanGradeText(item.label);
+      const score = cleanGradeText(item.score);
+      if (!key || !label || !score) continue;
+      const ratioNum = gradeNumber(item.ratio);
+      cleaned.push({
+        key,
+        label,
+        score,
+        ratio: Number.isFinite(ratioNum) && ratioNum > 0 ? ratioNum : null,
+      });
+    }
+    if (cleaned.length) return cleaned;
+  }
+
+  const lowerCaseRecord = Object.fromEntries(
+    Object.entries(record || {}).map(([key, value]) => [key.toLowerCase(), value]),
+  );
+  const splits = [];
+  for (const spec of SPLIT_SPECS) {
+    const rawScore = record?.[spec.scoreField] ?? lowerCaseRecord[spec.scoreField];
+    const score = cleanGradeText(rawScore);
+    if (!score || score === "-" || score === "—") continue;
+    const rawRatio = record?.[spec.ratioField] ?? lowerCaseRecord[spec.ratioField];
+    const ratioNum = gradeNumber(String(rawRatio ?? "").replace(/%/g, ""));
+    splits.push({
+      key: spec.key,
+      label: spec.label,
+      score,
+      ratio: Number.isFinite(ratioNum) && ratioNum > 0 ? ratioNum : null,
+    });
+  }
+  return splits;
+}
 
 function cleanGradeText(value) {
   if (value == null) return "";
@@ -123,6 +172,9 @@ function normalizeGrade(record) {
     scoreCode: gradeField(record, GRADE_FIELDS.scoreCode),
     scoreNote: gradeField(record, GRADE_FIELDS.scoreNote),
     note: gradeField(record, GRADE_FIELDS.note),
+    teacher: gradeField(record, GRADE_FIELDS.teacher),
+    publishedAt: gradeField(record, GRADE_FIELDS.publishedAt),
+    splits: normalizeGradeSplits(record),
   };
 }
 
@@ -324,12 +376,35 @@ export function groupGradesBySemester(grades) {
     }));
 }
 
+export function gradeNature(grade) {
+  const primary = cleanGradeText(grade?.studyMode);
+  const combined = `${primary} ${cleanGradeText(grade?.courseCategory)} ${cleanGradeText(grade?.courseType)}`;
+  if (/必修/.test(primary) || (!primary && /必修/.test(combined))) {
+    return "required";
+  }
+  if (/选修|任选|限选|公选/.test(primary) || (!primary && /选修|任选|限选|公选/.test(combined))) {
+    return "elective";
+  }
+  return "other";
+}
+
+export function filterGradesByNature(grades, mode = "all") {
+  const list = Array.isArray(grades) ? grades : [];
+  if (mode !== "required" && mode !== "elective") return list;
+  return list.filter((item) => gradeNature(item) === mode);
+}
+
 export function summarizeGradeData(grades) {
   const semesters = groupGradesBySemester(grades);
+  const list = grades || [];
+  const detailCount = list.filter(
+    (item) => Array.isArray(item?.splits) && item.splits.length > 0,
+  ).length;
   return {
     semesters,
     semesterCount: semesters.length,
-    courseCount: (grades || []).length,
+    courseCount: list.length,
+    detailCount,
     cumulative: calculateWeightedGpa(grades),
   };
 }

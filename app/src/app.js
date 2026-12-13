@@ -4040,6 +4040,9 @@ function dismissTopDialog() {
   if (topDialog === elements.syncUpdateDialog) {
     elements.syncUpdateDialog.classList.remove("is-stacked");
   }
+  if (topDialog === elements.appUpdateDialog && appUpdateState.downloading) {
+    toast("已转入后台下载更新，可在通知栏查看进度");
+  }
   closeDialog(topDialog);
   return true;
 }
@@ -4127,12 +4130,16 @@ function hydrateStartupState() {
     if (hasVisibleWeekExam) needsRender = true;
   }
   if (needsRender) render();
-  syncFocusSchedule();
-  if (!window.GDUTSchedule?.syncFocusEvents) {
-    syncWidgetSnapshot();
-  }
+  window.setTimeout(() => {
+    syncFocusSchedule();
+    if (!window.GDUTSchedule?.syncFocusEvents) {
+      syncWidgetSnapshot();
+    }
+  }, 600);
   if (window.GDUTSchedule?.requestCalendarSyncStatus) {
-    refreshCalendarSyncStatus();
+    window.setTimeout(() => {
+      refreshCalendarSyncStatus();
+    }, 1200);
   }
   if (
     !upgradeWizardCheckScheduled &&
@@ -4811,6 +4818,7 @@ window.visualViewport?.addEventListener("resize", syncBackgroundPreviewRatio, {
   passive: true,
 });
 runAfterFirstPaint(hydrateStartupState);
+initAppUpdateChecker();
 window.setInterval(() => {
   if (state.view === "schedule" && !document.hidden) {
     refreshScheduleTemporalStyles();
@@ -4832,5 +4840,434 @@ window.__gdutHandleBack = () => {
   }
   return false;
 };
+
+const APP_UPDATE_STORAGE_KEY = "gdut-app-update-meta-v1";
+const APP_UPDATE_SILENT_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const appUpdateState = {
+  checking: false,
+  downloading: false,
+  downloadPercent: 0,
+  activeCheckId: null,
+  activeDownloadId: null,
+  silentRequest: false,
+  latest: null,
+  downloadedReady: false,
+};
+
+function formatUpdateBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return "0 KB";
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  return `${Math.max(1, Math.round(n / 1024))} KB`;
+}
+
+function setDockMineUpdateDot(visible) {
+  if (!elements.dockMineDot) return;
+  elements.dockMineDot.classList.toggle("hidden", !visible);
+}
+
+function renderAppUpdateCard() {
+  const latest = appUpdateState.latest;
+  const hasUpdate = Boolean(latest?.ok && latest?.hasUpdate);
+  setDockMineUpdateDot(hasUpdate);
+  if (elements.appUpdateCheckBtn) {
+    elements.appUpdateCheckBtn.disabled = appUpdateState.checking;
+    elements.appUpdateCheckBtn.textContent = appUpdateState.downloading
+      ? `下载中 ${appUpdateState.downloadPercent}%`
+      : appUpdateState.checking
+        ? "检查中…"
+        : hasUpdate
+          ? "查看更新"
+          : "检查更新";
+  }
+  if (elements.appUpdatePill) {
+    elements.appUpdatePill.classList.toggle("is-update-available", hasUpdate || appUpdateState.downloading);
+    elements.appUpdatePill.classList.toggle(
+      "is-update-latest",
+      Boolean(latest?.ok && !latest?.hasUpdate && !appUpdateState.downloading),
+    );
+    if (appUpdateState.downloading) {
+      elements.appUpdatePill.textContent = `下载中 ${appUpdateState.downloadPercent}%`;
+    } else if (appUpdateState.checking) {
+      elements.appUpdatePill.textContent = "检测中";
+    } else if (hasUpdate) {
+      elements.appUpdatePill.textContent = `发现 v${latest.latestVersionName}`;
+    } else if (latest?.ok) {
+      elements.appUpdatePill.textContent = "已是最新";
+    }
+  }
+  if (elements.appUpdateSub) {
+    if (appUpdateState.downloading) {
+      elements.appUpdateSub.textContent =
+        `正在后台下载 v${latest?.latestVersionName || ""}（${appUpdateState.downloadPercent}%），点击可查看进度或取消`;
+    } else if (appUpdateState.checking) {
+      elements.appUpdateSub.textContent = "正在通过国内 CDN / GitHub 通道检查更新…";
+    } else if (hasUpdate) {
+      elements.appUpdateSub.textContent =
+        `检测到新版本 v${latest.latestVersionName}（来源：${latest.source || "在线通道"}），点击一键下载安装`;
+    } else if (latest?.ok) {
+      elements.appUpdateSub.textContent =
+        `当前 v${latest.currentVersionName || "最新"} 已是最新版本（来源：${latest.source || "在线通道"}）`;
+    } else if (latest?.error) {
+      elements.appUpdateSub.textContent = latest.error;
+    }
+  }
+}
+
+function openAppUpdateDialog(info) {
+  if (!info || !elements.appUpdateDialog) return;
+  if (elements.appUpdateDialogKicker) {
+    elements.appUpdateDialogKicker.textContent = info.hasUpdate ? "发现新版本" : "版本信息";
+  }
+  if (elements.appUpdateDialogTitle) {
+    elements.appUpdateDialogTitle.textContent =
+      info.releaseTitle || `广工课表 v${info.latestVersionName || ""}`;
+  }
+  if (elements.appUpdateDialogMeta) {
+    const sizeText = info.sizeBytes > 0 ? ` · 约 ${formatUpdateBytes(info.sizeBytes)}` : "";
+    elements.appUpdateDialogMeta.textContent =
+      `当前 v${info.currentVersionName || "—"} → 最新 v${info.latestVersionName || "—"}${sizeText}`;
+  }
+  if (elements.appUpdateNotesList) {
+    const notes = Array.isArray(info.notes) && info.notes.length
+      ? info.notes
+      : ["包含最新功能改进与问题修复。"];
+    elements.appUpdateNotesList.innerHTML = notes
+      .map((line) => `<li>${escapeHtml(line)}</li>`)
+      .join("");
+  }
+  if (elements.appUpdateDialogError) {
+    elements.appUpdateDialogError.textContent = "";
+  }
+  if (appUpdateState.downloading) {
+    if (elements.appUpdateProgress) elements.appUpdateProgress.classList.remove("hidden");
+    if (elements.appUpdateActions) elements.appUpdateActions.classList.add("hidden");
+    if (elements.appUpdateBusyActions) elements.appUpdateBusyActions.classList.remove("hidden");
+  } else {
+    if (elements.appUpdateProgress) {
+      elements.appUpdateProgress.classList.toggle("hidden", !appUpdateState.downloadedReady);
+    }
+    if (!appUpdateState.downloadedReady && elements.appUpdateProgressFill) {
+      elements.appUpdateProgressFill.style.width = "0%";
+    }
+    if (elements.appUpdateActions) {
+      elements.appUpdateActions.classList.remove("hidden");
+    }
+    if (elements.appUpdateBusyActions) {
+      elements.appUpdateBusyActions.classList.add("hidden");
+    }
+    if (elements.appUpdateDownloadBtn) {
+      const hasUrls = Array.isArray(info.downloadUrls) && info.downloadUrls.length > 0;
+      elements.appUpdateDownloadBtn.classList.toggle("hidden", !hasUrls);
+      elements.appUpdateDownloadBtn.textContent = appUpdateState.downloadedReady
+        ? "立即安装"
+        : "立即更新";
+      elements.appUpdateDownloadBtn.disabled = false;
+    }
+  }
+  openDialog(elements.appUpdateDialog);
+}
+
+function cancelAppUpdateDownloadIfBusy() {
+  if (!appUpdateState.downloading) return;
+  appUpdateState.downloading = false;
+  appUpdateState.downloadPercent = 0;
+  appUpdateState.activeDownloadId = null;
+  window.GDUTSchedule?.cancelAppUpdateDownload?.();
+  if (elements.appUpdateProgress) elements.appUpdateProgress.classList.add("hidden");
+  if (elements.appUpdateActions) elements.appUpdateActions.classList.remove("hidden");
+  if (elements.appUpdateBusyActions) elements.appUpdateBusyActions.classList.add("hidden");
+  renderAppUpdateCard();
+}
+
+function requestAppUpdateCheck({ silent = false } = {}) {
+  const api = window.GDUTSchedule;
+  if (!api?.checkAppUpdate) {
+    if (!silent) toast("检查更新仅在 Android App 内可用");
+    return;
+  }
+  if (appUpdateState.downloading && appUpdateState.latest) {
+    if (!silent) openAppUpdateDialog(appUpdateState.latest);
+    return;
+  }
+  if (appUpdateState.checking) {
+    if (!silent) {
+      appUpdateState.silentRequest = false;
+      toast("正在检查更新，请稍候…");
+    }
+    return;
+  }
+  if (!silent && appUpdateState.latest?.ok && appUpdateState.latest?.hasUpdate) {
+    openAppUpdateDialog(appUpdateState.latest);
+    return;
+  }
+
+  const requestId = `upd-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  appUpdateState.checking = true;
+  appUpdateState.activeCheckId = requestId;
+  appUpdateState.silentRequest = Boolean(silent);
+  renderAppUpdateCard();
+  try {
+    api.checkAppUpdate(requestId);
+  } catch {
+    appUpdateState.checking = false;
+    appUpdateState.activeCheckId = null;
+    renderAppUpdateCard();
+    if (!silent) toast("无法发起更新检测，请稍后重试");
+  }
+}
+
+function startAppUpdateDownload() {
+  const latest = appUpdateState.latest;
+  const api = window.GDUTSchedule;
+  if (!latest || !api?.downloadAppUpdate) return;
+  if (appUpdateState.downloadedReady && api.installPendingAppUpdate) {
+    api.installPendingAppUpdate();
+    return;
+  }
+  const urls = Array.isArray(latest.downloadUrls) ? latest.downloadUrls : [];
+  if (!urls.length) {
+    openUpdateReleaseInBrowser();
+    return;
+  }
+
+  const requestId = `upd-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  appUpdateState.downloading = true;
+  appUpdateState.downloadPercent = 0;
+  appUpdateState.downloadedReady = false;
+  appUpdateState.activeDownloadId = requestId;
+  renderAppUpdateCard();
+  if (elements.appUpdateDialogError) elements.appUpdateDialogError.textContent = "";
+  if (elements.appUpdateProgress) elements.appUpdateProgress.classList.remove("hidden");
+  if (elements.appUpdateActions) elements.appUpdateActions.classList.add("hidden");
+  if (elements.appUpdateBusyActions) elements.appUpdateBusyActions.classList.remove("hidden");
+  if (elements.appUpdateProgressStatus) {
+    elements.appUpdateProgressStatus.textContent = "正在连接国内加速通道…";
+  }
+  if (elements.appUpdateProgressPct) elements.appUpdateProgressPct.textContent = "0%";
+  if (elements.appUpdateProgressFill) elements.appUpdateProgressFill.style.width = "0%";
+  if (elements.appUpdateProgressBytes) {
+    elements.appUpdateProgressBytes.textContent =
+      latest.sizeBytes > 0 ? `0 KB / ${formatUpdateBytes(latest.sizeBytes)}` : "0 KB";
+  }
+  if (elements.appUpdateProgressVerify) {
+    elements.appUpdateProgressVerify.textContent = latest.sha256
+      ? "完成后将自动校验 SHA-256"
+      : "正在下载安装包";
+  }
+  try {
+    api.downloadAppUpdate(requestId, JSON.stringify(urls), latest.sha256 || "");
+  } catch {
+    cancelAppUpdateDownloadIfBusy();
+    if (elements.appUpdateDialogError) {
+      elements.appUpdateDialogError.textContent = "无法启动下载，请点击「浏览器下载」。";
+    }
+  }
+}
+
+function openUpdateReleaseInBrowser() {
+  const url =
+    appUpdateState.latest?.releaseUrl ||
+    "https://github.com/Qiudoumd/gdut-schedule/releases/latest";
+  if (window.GDUTSchedule?.openExternalUrl) {
+    window.GDUTSchedule.openExternalUrl(url);
+  } else {
+    window.open(url, "_blank", "noopener");
+  }
+}
+
+function handleAppUpdateNativeEvent(event) {
+  const detail = event?.detail;
+  if (!detail || typeof detail !== "object") return;
+  const action = detail.action;
+
+  if (action === "check") {
+    if (appUpdateState.activeCheckId && detail.requestId && detail.requestId !== appUpdateState.activeCheckId) {
+      return;
+    }
+    const wasSilent = appUpdateState.silentRequest;
+    appUpdateState.checking = false;
+    appUpdateState.activeCheckId = null;
+    appUpdateState.silentRequest = false;
+    appUpdateState.latest = detail;
+    if (detail.ok) {
+      safeStorageSet(
+        APP_UPDATE_STORAGE_KEY,
+        JSON.stringify({ checkedAt: Date.now(), hasUpdate: Boolean(detail.hasUpdate) }),
+      );
+    }
+    renderAppUpdateCard();
+    if (!wasSilent) {
+      if (detail.ok && detail.hasUpdate) {
+        openAppUpdateDialog(detail);
+      } else if (detail.ok) {
+        toast(`当前 v${detail.currentVersionName || ""} 已是最新版本`);
+      } else {
+        toast(detail.error || "检查更新失败，请稍后重试");
+      }
+    }
+    return;
+  }
+
+  if (action === "progress") {
+    if (!appUpdateState.downloading || detail.requestId !== appUpdateState.activeDownloadId) return;
+    const pct = Math.max(0, Math.min(100, Number(detail.percent || 0)));
+    appUpdateState.downloadPercent = pct;
+    renderAppUpdateCard();
+    if (elements.appUpdateProgressStatus && detail.statusText) {
+      elements.appUpdateProgressStatus.textContent = detail.statusText;
+    }
+    if (elements.appUpdateProgressPct) {
+      elements.appUpdateProgressPct.textContent = `${pct}%`;
+    }
+    if (elements.appUpdateProgressFill) {
+      elements.appUpdateProgressFill.style.width = `${pct}%`;
+    }
+    if (elements.appUpdateProgressBytes) {
+      const dl = formatUpdateBytes(detail.downloadedBytes);
+      const total = detail.totalBytes > 0
+        ? formatUpdateBytes(detail.totalBytes)
+        : appUpdateState.latest?.sizeBytes > 0
+          ? formatUpdateBytes(appUpdateState.latest.sizeBytes)
+          : "";
+      elements.appUpdateProgressBytes.textContent = total ? `${dl} / ${total}` : dl;
+    }
+    return;
+  }
+
+  if (action === "install") {
+    if (detail.installState === "launched") {
+      if (elements.appUpdateProgressStatus) {
+        elements.appUpdateProgressStatus.textContent = "已调起系统安装器";
+      }
+      if (elements.appUpdateDownloadBtn) {
+        elements.appUpdateDownloadBtn.textContent = "重新调起安装";
+      }
+      if (elements.appUpdateDialogError) {
+        elements.appUpdateDialogError.textContent = "";
+      }
+    } else if (detail.installState === "need_install_permission") {
+      if (elements.appUpdateProgressStatus) {
+        elements.appUpdateProgressStatus.textContent = "请在系统设置允许安装应用，返回后将自动继续";
+      }
+      if (elements.appUpdateDownloadBtn) {
+        elements.appUpdateDownloadBtn.textContent = "继续安装";
+      }
+    } else if (detail.installState === "missing_file") {
+      appUpdateState.downloadedReady = false;
+      if (elements.appUpdateDownloadBtn) {
+        elements.appUpdateDownloadBtn.textContent = "重新下载更新";
+      }
+    }
+    return;
+  }
+
+  if (action === "download") {
+    if (appUpdateState.activeDownloadId && detail.requestId && detail.requestId !== appUpdateState.activeDownloadId) {
+      return;
+    }
+    appUpdateState.downloading = false;
+    appUpdateState.downloadPercent = detail.ok ? 100 : 0;
+    appUpdateState.activeDownloadId = null;
+    renderAppUpdateCard();
+    if (elements.appUpdateBusyActions) elements.appUpdateBusyActions.classList.add("hidden");
+    if (elements.appUpdateActions) elements.appUpdateActions.classList.remove("hidden");
+
+    if (detail.cancelled) {
+      if (elements.appUpdateProgress) elements.appUpdateProgress.classList.add("hidden");
+      return;
+    }
+    if (detail.ok) {
+      appUpdateState.downloadedReady = true;
+      if (elements.appUpdateProgressFill) elements.appUpdateProgressFill.style.width = "100%";
+      if (elements.appUpdateProgressPct) elements.appUpdateProgressPct.textContent = "100%";
+      if (elements.appUpdateProgressVerify) {
+        elements.appUpdateProgressVerify.textContent = detail.sha256Verified
+          ? "SHA-256 校验通过 ✓"
+          : "下载完成（系统安装时将校验签名）";
+      }
+      if (detail.installState === "need_install_permission") {
+        if (elements.appUpdateProgressStatus) {
+          elements.appUpdateProgressStatus.textContent = "请在系统设置允许安装应用，返回后将自动继续";
+        }
+        if (elements.appUpdateDownloadBtn) {
+          elements.appUpdateDownloadBtn.textContent = "继续安装";
+        }
+        toast("请先开启「允许安装未知应用」，返回后自动安装");
+      } else if (detail.installState === "launched") {
+        if (elements.appUpdateProgressStatus) {
+          elements.appUpdateProgressStatus.textContent = "已调起系统安装器";
+        }
+        if (elements.appUpdateDownloadBtn) {
+          elements.appUpdateDownloadBtn.textContent = "重新调起安装";
+        }
+      } else if (detail.installState === "ready_background") {
+        if (elements.appUpdateProgressStatus) {
+          elements.appUpdateProgressStatus.textContent = "更新已下载完成，点击立即安装";
+        }
+        if (elements.appUpdateDownloadBtn) {
+          elements.appUpdateDownloadBtn.textContent = "立即安装";
+        }
+      } else {
+        if (elements.appUpdateDialogError) {
+          elements.appUpdateDialogError.textContent = "安装包已就绪，但未能自动调起安装器，请点「重新调起安装」或使用浏览器下载。";
+        }
+        if (elements.appUpdateDownloadBtn) {
+          elements.appUpdateDownloadBtn.textContent = "重新调起安装";
+        }
+      }
+      return;
+    }
+
+    if (elements.appUpdateProgress) elements.appUpdateProgress.classList.add("hidden");
+    const errMsg = detail.error || "下载失败，请点击「浏览器下载」手动安装。";
+    if (elements.appUpdateDialogError) {
+      elements.appUpdateDialogError.textContent = errMsg;
+    }
+    if (elements.appUpdateDialog?.classList.contains("hidden")) {
+      toast(errMsg);
+    }
+  }
+}
+
+function initAppUpdateChecker() {
+  window.addEventListener("gdut-app-update", handleAppUpdateNativeEvent);
+  elements.appUpdateCheckBtn?.addEventListener("click", () => {
+    requestAppUpdateCheck({ silent: false });
+  });
+  elements.closeAppUpdateDialog?.addEventListener("click", () => {
+    const busy = appUpdateState.downloading;
+    closeDialog(elements.appUpdateDialog);
+    if (busy) toast("已转入后台下载更新，可在通知栏查看进度");
+  });
+  elements.appUpdateDialog?.addEventListener("click", (event) => {
+    if (event.target === elements.appUpdateDialog) {
+      const busy = appUpdateState.downloading;
+      closeDialog(elements.appUpdateDialog);
+      if (busy) toast("已转入后台下载更新，可在通知栏查看进度");
+    }
+  });
+  elements.appUpdateDownloadBtn?.addEventListener("click", startAppUpdateDownload);
+  elements.appUpdateCancelBtn?.addEventListener("click", cancelAppUpdateDownloadIfBusy);
+  elements.appUpdateBrowserBtn?.addEventListener("click", openUpdateReleaseInBrowser);
+
+  if (!window.GDUTSchedule?.checkAppUpdate) return;
+  let shouldSilentCheck = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(APP_UPDATE_STORAGE_KEY) || "null");
+    if (saved && Number.isFinite(saved.checkedAt)) {
+      if (Date.now() - saved.checkedAt < APP_UPDATE_SILENT_INTERVAL_MS && !saved.hasUpdate) {
+        shouldSilentCheck = false;
+      }
+    }
+  } catch {
+    // Run silent check safely.
+  }
+  if (shouldSilentCheck) {
+    window.setTimeout(() => {
+      requestAppUpdateCheck({ silent: true });
+    }, 4000);
+  }
+}
 
 

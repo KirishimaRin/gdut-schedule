@@ -255,7 +255,7 @@ final class CalendarSyncHelper {
                 Set<Long> previousAllIds = new LinkedHashSet<>(loadTrackedEventIds(prefs));
                 ContentResolver resolver = context.getContentResolver();
                 String tz = TimeZone.getDefault().getID();
-                Map<String, Long> discoveredOwnedByContent = new HashMap<>();
+                Map<String, java.util.ArrayDeque<Long>> discoveredOwnedByContent = new HashMap<>();
                 for (OwnedEventRow row : findOwnedEventsInCalendar(resolver, target.id)) {
                     previousAllIds.add(row.id);
                     String contentKey = buildOwnedContentKey(
@@ -265,13 +265,17 @@ final class CalendarSyncHelper {
                         row.startAt,
                         row.endAt
                     );
-                    if (!discoveredOwnedByContent.containsKey(contentKey)) {
-                        discoveredOwnedByContent.put(contentKey, row.id);
+                    java.util.ArrayDeque<Long> bucket = discoveredOwnedByContent.get(contentKey);
+                    if (bucket == null) {
+                        bucket = new java.util.ArrayDeque<>();
+                        discoveredOwnedByContent.put(contentKey, bucket);
                     }
+                    bucket.addLast(row.id);
                 }
 
                 // Incremental diff: keep unchanged events untouched, insert only new/changed ones first.
                 Map<String, Long> nextKeyMap = new LinkedHashMap<>();
+                Set<Long> claimedEventIds = new LinkedHashSet<>();
                 List<Long> activeEventIds = new ArrayList<>();
                 JSONObject taskEventMap = new JSONObject();
                 int courseCount = 0;
@@ -316,7 +320,10 @@ final class CalendarSyncHelper {
                     // Reuse unchanged event on manual or auto sync if it still exists in the calendar,
                     // including orphaned owned events left behind after clearing app data or reinstalling.
                     Long reusedId = existingKeyMap.get(fingerprint);
-                    if (reusedId == null || reusedId <= 0L) {
+                    if (reusedId != null && (reusedId <= 0L || claimedEventIds.contains(reusedId))) {
+                        reusedId = null;
+                    }
+                    if (reusedId == null) {
                         String contentKey = buildOwnedContentKey(
                             title,
                             location,
@@ -324,11 +331,20 @@ final class CalendarSyncHelper {
                             startAt,
                             endAt
                         );
-                        reusedId = discoveredOwnedByContent.get(contentKey);
+                        java.util.ArrayDeque<Long> bucket = discoveredOwnedByContent.get(contentKey);
+                        while (bucket != null && !bucket.isEmpty()) {
+                            Long candidate = bucket.pollFirst();
+                            if (candidate != null && candidate > 0L && !claimedEventIds.contains(candidate)) {
+                                reusedId = candidate;
+                                break;
+                            }
+                        }
                     }
                     if (reusedId != null && reusedId > 0L
                         && !nextKeyMap.containsKey(fingerprint)
+                        && !claimedEventIds.contains(reusedId)
                         && eventExistsInCalendar(resolver, reusedId, target.id)) {
+                        claimedEventIds.add(reusedId);
                         nextKeyMap.put(fingerprint, reusedId);
                         activeEventIds.add(reusedId);
                         previousAllIds.remove(reusedId);

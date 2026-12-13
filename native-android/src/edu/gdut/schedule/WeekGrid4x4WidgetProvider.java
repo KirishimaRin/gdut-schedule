@@ -33,7 +33,7 @@ public class WeekGrid4x4WidgetProvider extends AppWidgetProvider {
         "08:30\n10:05",
         "10:25\n12:00",
         "13:50\n15:25",
-        "15:30\n17:15",
+        "15:30\n18:05",
         "18:30\n20:05",
         "20:10\n20:55",
     };

@@ -2575,11 +2575,13 @@ html:not([data-theme="dark"]) body.is-fully-transparent-ui .app-shell {
   align-items: center;
   gap: 6px;
   overflow-x: auto;
-  padding-right: 16px;
+  margin-left: -8px;
+  padding-left: 10px;
+  padding-right: 18px;
   padding-bottom: 2px;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%);
 }
 
 [data-ui-variant="google-pure"] .today-focus-strip::-webkit-scrollbar {
@@ -6011,4 +6013,932 @@ html[data-theme="dark"] [data-ui-variant="google-pure"].has-custom-background .c
   [data-ui-variant="google-pure"] .wizard-switch::after {
     transition: none !important;
   }
+}
+
+/* ============================================================
+   v3.0.3beta — Clean Grades Redesign + Split Scores & Motion
+   ============================================================ */
+
+[data-ui-variant="google-pure"] .grade-hero.grade-hero-clean {
+  display: block;
+  background: var(--google-surface, #ffffff);
+  border: 1px solid var(--google-outline-soft, #e1e6ef);
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-hero.grade-hero-clean {
+  background: var(--google-surface, #1b202b);
+  border-color: var(--google-outline-soft, #2b3242);
+}
+
+[data-ui-variant="google-pure"] .grade-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+[data-ui-variant="google-pure"] .grade-hero-clean .card-kicker {
+  font-size: 11.5px;
+  color: var(--muted, #5f6368);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+[data-ui-variant="google-pure"] .grade-hero-clean .grade-hero-value {
+  margin: 2px 0 4px;
+}
+
+[data-ui-variant="google-pure"] .grade-hero-clean .grade-hero-value strong {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #0b57d0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-hero-clean .grade-hero-value strong {
+  color: #8ab4f8;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-gpa-value {
+  color: #8ab4f8;
+  background: rgba(138, 180, 248, 0.18);
+}
+
+[data-ui-variant="google-pure"] .grade-hero-clean .grade-hero-detail {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted, #5f6368);
+}
+
+[data-ui-variant="google-pure"] .grade-nature-filter {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.06);
+  --nature-index: 0;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-nature-filter {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+[data-ui-variant="google-pure"] .grade-nature-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09);
+  transform: translate3d(calc(var(--nature-index, 0) * 100%), 0, 0);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-nature-thumb {
+  background: rgba(138, 180, 248, 0.24);
+  box-shadow: none;
+}
+
+[data-ui-variant="google-pure"] .grade-nature-btn {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted, #5f6368);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 6px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: color 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-ui-variant="google-pure"] .grade-nature-btn:active {
+  transform: none !important;
+  opacity: 0.78;
+}
+
+[data-ui-variant="google-pure"] .grade-nature-btn.is-active {
+  color: #0b57d0;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-nature-btn {
+  color: #9aa0a6;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-nature-btn.is-active {
+  color: #e8f0fe;
+}
+
+body[data-ui-variant="google-pure"].has-custom-background .grade-nature-filter {
+  background: rgba(248, 250, 253, var(--glass-control-alpha));
+}
+
+html[data-theme="dark"] body[data-ui-variant="google-pure"].has-custom-background .grade-nature-filter {
+  background: rgba(34, 39, 49, var(--glass-control-alpha));
+}
+
+body.is-fully-transparent-ui[data-ui-variant="google-pure"] .grade-nature-filter {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+body.is-fully-transparent-ui[data-ui-variant="google-pure"] .grade-nature-thumb {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  box-shadow: none !important;
+}
+
+body.is-fully-transparent-ui[data-ui-variant="google-pure"] .grade-nature-btn {
+  color: var(--ink) !important;
+}
+
+[data-ui-variant="google-pure"] .grade-filter-empty {
+  margin: 0;
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted, #5f6368);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.56);
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-filter-empty {
+  color: #9aa0a6;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+[data-ui-variant="google-pure"] .grade-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+
+[data-ui-variant="google-pure"] .grade-stat-tile {
+  background: var(--google-surface-soft, #f3f6fc);
+  border-radius: 11px;
+  padding: 8px 10px;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-stat-tile {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-ui-variant="google-pure"] .grade-stat-tile span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted, #5f6368);
+}
+
+[data-ui-variant="google-pure"] .grade-stat-tile b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 800;
+  margin-top: 2px;
+  color: var(--ink, #1f2328);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-stat-tile b {
+  color: #e8eaed;
+}
+
+[data-ui-variant="google-pure"] .grade-term-nav-card {
+  border-radius: 18px;
+  padding: 9px 11px;
+  margin-top: 10px;
+  margin-bottom: 10px;
+  background: var(--google-surface, #ffffff);
+  border: 1px solid var(--google-outline-soft, #e1e6ef);
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-term-nav-card {
+  background: var(--google-surface, #1b202b);
+  border-color: var(--google-outline-soft, #2b3242);
+}
+
+[data-ui-variant="google-pure"] .grade-term-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  padding: 0 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted, #5f6368);
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-term-nav-head {
+  color: #9aa0a6;
+}
+
+[data-ui-variant="google-pure"] .grade-term-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  margin: 0 -8px;
+  padding: 2px 18px 2px 10px;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%);
+}
+
+[data-ui-variant="google-pure"] .grade-term-chips::-webkit-scrollbar {
+  display: none;
+}
+
+[data-ui-variant="google-pure"] .grade-term-chip {
+  border: 1px solid var(--google-outline-soft, #e1e6ef);
+  background: var(--google-surface, #ffffff);
+  color: var(--muted, #5f6368);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-term-chip {
+  background: var(--google-surface, #1b202b);
+  border-color: var(--google-outline-soft, #2b3242);
+  color: #9aa0a6;
+}
+
+[data-ui-variant="google-pure"] .grade-term-chip.is-active {
+  background: #e8f0fe;
+  border-color: transparent;
+  color: #0b57d0;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-term-chip.is-active {
+  background: rgba(168, 199, 250, 0.18);
+  color: #a8c7fa;
+}
+
+[data-ui-variant="google-pure"] .grade-semester-viewport {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+@keyframes gradeTermSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translate3d(38%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes gradeTermSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-38%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+[data-ui-variant="google-pure"] .grade-semester-list.slide-from-right {
+  animation: gradeTermSlideFromRight 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-ui-variant="google-pure"] .grade-semester-list.slide-from-left {
+  animation: gradeTermSlideFromLeft 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-ui-variant="google-pure"] .grade-semester.grade-semester-direct {
+  padding: 13px;
+  border-radius: 20px;
+  animation: none;
+}
+
+[data-ui-variant="google-pure"] .grade-semester-direct .grade-course-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-ui-variant="google-pure"] .grade-semester-direct .grade-course {
+  display: block;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid #e6ebf4;
+  background: #f6f8fc;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-semester-direct .grade-course {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: #212735;
+}
+
+[data-ui-variant="google-pure"] .grade-semester-direct .grade-split-tile {
+  background: #ffffff;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-semester-direct .grade-split-tile {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+[data-ui-variant="google-pure"] .grade-term-header-direct {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 0 10px;
+  cursor: default;
+}
+
+[data-ui-variant="google-pure"] .grade-term-gpa-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #0b57d0;
+  flex-shrink: 0;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-term-gpa-pill {
+  background: rgba(168, 199, 250, 0.16);
+  color: #a8c7fa;
+}
+
+[data-ui-variant="google-pure"] .grade-term-gpa-pill span {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+[data-ui-variant="google-pure"] .grade-term-gpa-pill strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui-variant="google-pure"] .grade-term-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+[data-ui-variant="google-pure"] .grade-sort-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+[data-ui-variant="google-pure"] .grade-sort-label {
+  font-size: 11px;
+  color: var(--muted, #5f6368);
+  font-weight: 600;
+}
+
+[data-ui-variant="google-pure"] .grade-sort-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--google-surface-soft, #f3f6fc);
+  border: 1px solid var(--google-outline-soft, #e1e6ef);
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-sort-seg {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-ui-variant="google-pure"] .grade-sort-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted, #5f6368);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+[data-ui-variant="google-pure"] .grade-sort-btn.is-active {
+  background: #ffffff;
+  color: #0b57d0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-sort-btn.is-active {
+  background: rgba(168, 199, 250, 0.22);
+  color: #e8f0fe;
+  box-shadow: none;
+}
+
+body[data-ui-variant="google-pure"].has-custom-background .grade-sort-seg {
+  background: rgba(248, 250, 253, var(--glass-control-alpha));
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+html[data-theme="dark"] body[data-ui-variant="google-pure"].has-custom-background .grade-sort-seg {
+  background: rgba(34, 39, 49, var(--glass-control-alpha));
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body.is-fully-transparent-ui[data-ui-variant="google-pure"] .grade-sort-seg {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+body.is-fully-transparent-ui[data-ui-variant="google-pure"] .grade-sort-label,
+body.is-fully-transparent-ui[data-ui-variant="google-pure"] .grade-sort-btn {
+  color: var(--ink) !important;
+}
+
+[data-ui-variant="google-pure"] .grade-course {
+  display: block;
+  contain: layout style;
+}
+
+[data-ui-variant="google-pure"] .grade-course.has-splits {
+  cursor: pointer;
+}
+
+[data-ui-variant="google-pure"] .grade-course-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+[data-ui-variant="google-pure"] .grade-score-value.is-high {
+  color: #0f766e;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-score-value.is-high {
+  color: #5eead4;
+}
+
+[data-ui-variant="google-pure"] .grade-split-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+[data-ui-variant="google-pure"] .grade-split-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--google-surface-soft, #f3f6fc);
+  color: var(--ink, #1f2328);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-split-chip {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8eaed;
+}
+
+[data-ui-variant="google-pure"] .grade-split-chip.is-final {
+  background: rgba(124, 58, 237, 0.11);
+  color: #6d28d9;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-split-chip.is-final {
+  background: rgba(167, 139, 250, 0.2);
+  color: #c4b5fd;
+}
+
+[data-ui-variant="google-pure"] .grade-expand-hint {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--muted, #5f6368);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+[data-ui-variant="google-pure"] .grade-expand-chevron {
+  display: inline-block;
+  transition: transform 0.18s ease;
+}
+
+[data-ui-variant="google-pure"] .grade-course.is-open .grade-expand-chevron {
+  transform: rotate(180deg);
+}
+
+@keyframes gradeSplitReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes gradeRatioGrow {
+  from {
+    transform: scaleX(0.45);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+[data-ui-variant="google-pure"] .grade-split-drawer {
+  display: none;
+}
+
+[data-ui-variant="google-pure"] .grade-course.is-open .grade-split-drawer {
+  display: block;
+}
+
+[data-ui-variant="google-pure"] .grade-split-drawer-inner {
+  overflow: hidden;
+}
+
+[data-ui-variant="google-pure"] .grade-course.is-open .grade-split-detail {
+  animation: gradeSplitReveal 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-ui-variant="google-pure"] .grade-split-detail {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--google-outline-soft, #e1e6ef);
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-split-detail {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-ui-variant="google-pure"] .grade-ratio-bar {
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+  margin-bottom: 9px;
+  background: var(--google-surface-soft, #f3f6fc);
+  transform-origin: left center;
+}
+
+[data-ui-variant="google-pure"] .grade-course.is-open .grade-ratio-bar {
+  animation: gradeRatioGrow 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-ui-variant="google-pure"] .grade-ratio-seg.seg-usual,
+[data-ui-variant="google-pure"] .grade-split-dot.dot-usual {
+  background: #2563eb;
+}
+
+[data-ui-variant="google-pure"] .grade-ratio-seg.seg-lab,
+[data-ui-variant="google-pure"] .grade-split-dot.dot-lab {
+  background: #0d9488;
+}
+
+[data-ui-variant="google-pure"] .grade-ratio-seg.seg-mid,
+[data-ui-variant="google-pure"] .grade-split-dot.dot-mid {
+  background: #d97706;
+}
+
+[data-ui-variant="google-pure"] .grade-ratio-seg.seg-final,
+[data-ui-variant="google-pure"] .grade-split-dot.dot-final {
+  background: #7c3aed;
+}
+
+[data-ui-variant="google-pure"] .grade-split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+[data-ui-variant="google-pure"] .grade-split-tile {
+  background: var(--google-surface-soft, #f3f6fc);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-split-tile {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-ui-variant="google-pure"] .grade-split-tile-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--muted, #5f6368);
+}
+
+[data-ui-variant="google-pure"] .grade-split-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+[data-ui-variant="google-pure"] .grade-split-tile-val {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 14px;
+  font-weight: 800;
+  margin-top: 2px;
+  color: var(--ink, #1f2328);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .grade-split-tile-val {
+  color: #e8eaed;
+}
+
+[data-ui-variant="google-pure"] .grade-split-tile-pct {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted, #5f6368);
+}
+
+[data-ui-variant="google-pure"] .grade-split-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--muted, #5f6368);
+}
+
+/* Custom background glass & transparent UI support for redesigned Grades */
+body[data-ui-variant="google-pure"].has-custom-background :is(.grade-hero.grade-hero-clean, .grade-term-nav-card) {
+  border-color: rgba(255, 255, 255, 0.46);
+  background: rgba(248, 250, 253, var(--glass-card-alpha));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 10px 28px rgba(19, 38, 58, 0.1);
+  backdrop-filter: blur(var(--glass-blur-card));
+  -webkit-backdrop-filter: blur(var(--glass-blur-card));
+}
+
+html[data-theme="dark"] body[data-ui-variant="google-pure"].has-custom-background :is(.grade-hero.grade-hero-clean, .grade-term-nav-card) {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(24, 29, 38, var(--glass-card-alpha));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+body[data-ui-variant="google-pure"].has-custom-background :is(.grade-stat-tile, .grade-split-tile, .grade-term-chip:not(.is-active), .grade-semester-direct .grade-course, .grade-filter-empty) {
+  background: rgba(248, 250, 253, var(--glass-control-alpha));
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+html[data-theme="dark"] body[data-ui-variant="google-pure"].has-custom-background :is(.grade-stat-tile, .grade-split-tile, .grade-term-chip:not(.is-active), .grade-semester-direct .grade-course, .grade-filter-empty) {
+  background: rgba(34, 39, 49, var(--glass-control-alpha));
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body[data-ui-variant="google-pure"].has-custom-background .grade-semester-direct .grade-split-chip:not(.is-final) {
+  background: rgba(11, 87, 208, 0.09);
+  color: #1f2d3d;
+}
+
+html[data-theme="dark"] body[data-ui-variant="google-pure"].has-custom-background .grade-semester-direct .grade-split-chip:not(.is-final) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8eaed;
+}
+
+body.is-fully-transparent-ui[data-ui-variant="google-pure"] :is(
+    .grade-hero.grade-hero-clean,
+    .grade-term-nav-card,
+    .grade-stat-tile,
+    .grade-split-tile,
+    .grade-term-chip,
+    .grade-term-gpa-pill,
+    .grade-semester-direct .grade-course,
+    .grade-semester-direct .grade-split-chip,
+    .grade-filter-empty
+  ) {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body.is-fully-transparent-ui[data-ui-variant="google-pure"] .grade-term-chip.is-active {
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: var(--ink) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ui-variant="google-pure"] .grade-semester-list.slide-from-right,
+  [data-ui-variant="google-pure"] .grade-semester-list.slide-from-left,
+  [data-ui-variant="google-pure"] .grade-course.is-open .grade-split-detail,
+  [data-ui-variant="google-pure"] .grade-course.is-open .grade-ratio-bar {
+    animation: none !important;
+  }
+  [data-ui-variant="google-pure"] .grade-expand-chevron {
+    transition: none !important;
+  }
+}
+
+/* ============================================================
+   v3.0.3beta — In-App Update Card, Dialog & Dock Red Dot
+   ============================================================ */
+
+.dock-icon-badge-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dock-red-dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e53935;
+  box-shadow: 0 0 0 2px var(--google-surface, #ffffff);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .dock-red-dot {
+  box-shadow: 0 0 0 2px #1b202b;
+}
+
+body.has-custom-background .dock-red-dot,
+body.is-fully-transparent-ui .dock-red-dot {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+[data-ui-variant="google-pure"] .app-update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+[data-ui-variant="google-pure"] .app-update-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+[data-ui-variant="google-pure"] .app-update-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 3px;
+}
+
+[data-ui-variant="google-pure"] .app-update-title-line strong {
+  font-size: 14px;
+  color: var(--ink, #1f2328);
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .app-update-title-line strong {
+  color: #e8eaed;
+}
+
+[data-ui-variant="google-pure"] #app-update-pill.is-update-available {
+  background: #e8f0fe;
+  color: #0b57d0;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] #app-update-pill.is-update-available {
+  background: rgba(168, 199, 250, 0.2);
+  color: #a8c7fa;
+}
+
+[data-ui-variant="google-pure"] #app-update-pill.is-update-latest {
+  background: #e6f6f2;
+  color: #0f766e;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] #app-update-pill.is-update-latest {
+  background: rgba(94, 234, 212, 0.16);
+  color: #5eead4;
+}
+
+[data-ui-variant="google-pure"] .app-update-dialog-meta {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--muted, #5f6368);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui-variant="google-pure"] .app-update-notes-box {
+  background: var(--google-surface-soft, #f3f6fc);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink, #1f2328);
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .app-update-notes-box {
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8eaed;
+}
+
+[data-ui-variant="google-pure"] .app-update-notes-box ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+[data-ui-variant="google-pure"] .app-update-notes-box li {
+  margin-bottom: 4px;
+}
+
+[data-ui-variant="google-pure"] .app-update-notes-box li:last-child {
+  margin-bottom: 0;
+}
+
+[data-ui-variant="google-pure"] .app-update-progress {
+  background: var(--google-surface-soft, #f3f6fc);
+  border-radius: 14px;
+  padding: 11px 13px;
+  margin-bottom: 12px;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .app-update-progress {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-ui-variant="google-pure"] .app-update-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+
+[data-ui-variant="google-pure"] .app-update-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--google-outline-soft, #dfe4ec);
+  overflow: hidden;
+}
+
+html[data-theme="dark"] [data-ui-variant="google-pure"] .app-update-progress-track {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+[data-ui-variant="google-pure"] .app-update-progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--accent, #0b57d0);
+  transition: width 0.2s ease;
+}
+
+[data-ui-variant="google-pure"] .app-update-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted, #5f6368);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui-variant="google-pure"] .app-update-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+[data-ui-variant="google-pure"] .app-update-actions .primary-button,
+[data-ui-variant="google-pure"] .app-update-actions .quiet-button {
+  flex: 1;
 }
