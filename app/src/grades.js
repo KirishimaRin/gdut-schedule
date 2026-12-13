@@ -67,6 +67,52 @@ function normalizeGradeSplits(record) {
   return splits;
 }
 
+export function isHiddenGradeScore(value) {
+  const text = cleanGradeText(value);
+  if (!text) return true;
+  if (text === "-" || text === "--" || text === "—" || /^\*+$/.test(text)) {
+    return true;
+  }
+  return /评教|评价|隐藏|未公开|待公布|待审核|未注册/.test(text);
+}
+
+export function estimateScoreFromSplits(splits) {
+  if (!Array.isArray(splits) || !splits.length) return null;
+  const weightedItems = splits.filter(
+    (item) => Number.isFinite(item?.ratio) && item.ratio > 0,
+  );
+  if (!weightedItems.length) return null;
+  let ratioSum = 0;
+  let weightedSum = 0;
+  for (const item of weightedItems) {
+    const num = gradeNumber(item.score);
+    if (!Number.isFinite(num)) return null;
+    ratioSum += item.ratio;
+    weightedSum += num * item.ratio;
+  }
+  const isPercentScale = ratioSum >= 99 && ratioSum <= 101;
+  const isDecimalScale = ratioSum >= 0.99 && ratioSum <= 1.01;
+  if (!isPercentScale && !isDecimalScale) return null;
+  const computed = Math.max(0, Math.round(weightedSum / ratioSum));
+  return String(computed);
+}
+
+export function estimateGpaFromScore(score) {
+  if (isHiddenGradeScore(score)) return null;
+  const text = cleanGradeText(score);
+  const num = gradeNumber(text);
+  if (Number.isFinite(num)) {
+    if (num < 60) return 0;
+    return Math.min(5, Math.round(((num - 50) / 10) * 100) / 100);
+  }
+  if (/^(?:优秀|优)$/.test(text)) return 4.5;
+  if (/^(?:良好|良)$/.test(text)) return 3.5;
+  if (/^(?:中等|中)$/.test(text)) return 2.5;
+  if (/^(?:及格)$/.test(text)) return 1.5;
+  if (/^(?:不及格|缺考|作弊)$/.test(text)) return 0;
+  return null;
+}
+
 function cleanGradeText(value) {
   if (value == null) return "";
   if (Array.isArray(value)) {
@@ -147,15 +193,47 @@ function normalizeGrade(record) {
   const termCode = normalizedTermCode(gradeField(record, GRADE_FIELDS.termCode));
   const savedTermName = gradeField(record, GRADE_FIELDS.termName);
   const termName = savedTermName || termNameFromCode(termCode) || "学期未标注";
-  const gpaText = gradeField(record, GRADE_FIELDS.gpa);
+  const splits = normalizeGradeSplits(record);
+  const rawScore = gradeField(record, GRADE_FIELDS.score);
+  const incomingSource = cleanGradeText(record?._scoreSource ?? record?.scoreSource);
+  const rawScoreHidden = isHiddenGradeScore(rawScore);
+  let score = rawScore;
+  let scoreSource = incomingSource;
+  if (rawScoreHidden) {
+    const estimatedScore = estimateScoreFromSplits(splits);
+    if (estimatedScore != null) {
+      score = estimatedScore;
+      scoreSource = "estimated";
+    }
+  }
+
+  let gpaText = rawScoreHidden ? "" : gradeField(record, GRADE_FIELDS.gpa);
+  let gpa = gradeNumber(gpaText);
+  let gpaEstimated = Boolean(record?.gpaEstimated);
+  if (
+    gpa == null &&
+    (scoreSource === "apply" || scoreSource === "estimated") &&
+    !isHiddenGradeScore(score)
+  ) {
+    const derivedGpa = estimateGpaFromScore(score);
+    if (Number.isFinite(derivedGpa)) {
+      gpa = derivedGpa;
+      gpaText = Number.isInteger(Math.round(derivedGpa * 100) / 10)
+        ? derivedGpa.toFixed(1)
+        : derivedGpa.toFixed(2);
+      gpaEstimated = true;
+    }
+  }
   const creditText = gradeField(record, GRADE_FIELDS.credit);
 
   return {
     course,
     courseCode: gradeField(record, GRADE_FIELDS.courseCode),
-    score: gradeField(record, GRADE_FIELDS.score),
+    score,
+    scoreSource,
     gpaText,
-    gpa: gradeNumber(gpaText),
+    gpa,
+    gpaEstimated,
     creditText,
     credit: gradeNumber(creditText),
     hours: gradeField(record, GRADE_FIELDS.hours),
@@ -174,7 +252,7 @@ function normalizeGrade(record) {
     note: gradeField(record, GRADE_FIELDS.note),
     teacher: gradeField(record, GRADE_FIELDS.teacher),
     publishedAt: gradeField(record, GRADE_FIELDS.publishedAt),
-    splits: normalizeGradeSplits(record),
+    splits,
   };
 }
 

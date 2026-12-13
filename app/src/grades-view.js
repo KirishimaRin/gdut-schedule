@@ -102,7 +102,14 @@ export function gradeCourseMarkup(grade) {
     grade.courseCategory,
     grade.courseType,
   ].filter((value, index, values) => value && values.indexOf(value) === index);
+  const sourceNote =
+    grade.scoreSource === "estimated"
+      ? "总评按分项占比推算"
+      : grade.scoreSource === "apply"
+        ? "来自查卷明细"
+        : "";
   const notes = [
+    sourceNote,
     grade.assessmentType,
     grade.gradeMethod,
     grade.scoreNote,
@@ -135,7 +142,11 @@ export function gradeCourseMarkup(grade) {
       <div class="grade-course-result">
         <strong class="grade-score-value${highClass}">${escapeHtml(grade.score || "—")}</strong>
         <span class="grade-gpa-value${counted ? "" : " excluded"}">
-          ${counted ? `绩点 ${escapeHtml(grade.gpaText || formatGradeGpa(grade.gpa))}` : "未计入 GPA"}
+          ${
+            counted
+              ? `${grade.gpaEstimated ? "参考绩点" : "绩点"} ${escapeHtml(grade.gpaText || formatGradeGpa(grade.gpa))}`
+              : "未计入 GPA"
+          }
         </span>
       </div>
     </div>

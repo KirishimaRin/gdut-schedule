@@ -1,15 +1,16 @@
 {
-  "versionCode": 53,
+  "versionCode": 54,
   "versionName": "3.0.3",
   "releaseTitle": "广工课表 v3.0.3",
-  "sizeBytes": 334005,
-  "sha256": "1A289CB42A5C46445D9F6B9DF8D017125E5F86D50544697FFAC03B1DD50F14FA",
+  "sizeBytes": 338101,
+  "sha256": "3F41E6F7631AE834C3ADF013289E278C8C4B7F7386B1F0A8BE22FA397F9BE4F4",
   "releaseUrl": "https://github.com/Qiudoumd/gdut-schedule/releases/tag/v3.0.3",
   "downloadUrls": [
-    "https://ghfast.top/https://github.com/Qiudoumd/gdut-schedule/releases/download/v3.0.3/gdut-schedule-v3.0.3.apk",
-    "https://github.com/Qiudoumd/gdut-schedule/releases/download/v3.0.3/gdut-schedule-v3.0.3.apk"
+    "https://ghfast.top/https://github.com/Qiudoumd/gdut-schedule/releases/download/v3.0.3/gdut-schedule-v3.0.3-p1.apk",
+    "https://github.com/Qiudoumd/gdut-schedule/releases/download/v3.0.3/gdut-schedule-v3.0.3-p1.apk"
   ],
   "notes": [
+    "新增未评教提前查分兜底：主成绩页未显示或屏蔽总评时自动从查卷接口补回课程与成绩，若仍缺总评且分项与占比完整则自动按占比推算总评与参考绩点",
     "新增全学期平时/实验/期中/期末卷面分与占比明细（同步教务查卷接口），支持点击展开构成条与录入教师/出分日期",
     "成绩页全新重做：支持「全部 / 只看必修 / 只看选修」独立计算 GPA、单层学期卡片左右滑动切换、学期内 3 种排序与每门课独立小卡片",
     "新增应用内检查更新与后台下载安装（支持 Dock 红点提示、国内 CDN 加速、通知栏进度与 SHA-256 校验）",

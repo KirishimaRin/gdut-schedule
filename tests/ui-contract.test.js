@@ -116,7 +116,7 @@ test("exam schedule uses the native POST bridge and a truthful empty state", asy
 
   assert.match(bundler, /readFile\(join\(appDir, "src", "exams\.js"\), "utf8"\)/);
   assert.match(bundler, /examsBundle/);
-  assert.match(manifest, /android:versionCode="53"/);
+  assert.match(manifest, /android:versionCode="54"/);
   assert.match(manifest, /android:versionName="3\.0\.3"/);
   assert.match(pkg, /"version": "3\.0\.3"/);
 });
@@ -389,7 +389,7 @@ test("focus notification keeps the confirmed island payload and one left icon", 
   // v1.7 carried POST_PROMOTED_NOTIFICATIONS; without it Android 16 rejects
   // the promoted-ongoing flag and HyperOS never routes the notification to the
   // island. Dropping this permission is exactly what removed the island.
-  assert.match(manifest, /android:versionCode="53"/);
+  assert.match(manifest, /android:versionCode="54"/);
   assert.match(manifest, /android:versionName="3\.0\.3"/);
   assert.match(manifest, /android\.permission\.POST_PROMOTED_NOTIFICATIONS/);
 
@@ -958,7 +958,7 @@ test("v2.17 uses a dedicated background adjuster for gestures and draft persiste
     scheduler,
     /long notifyAt = event\.optLong\("notifyAt", startAt - LEAD_MS\);[\s\S]*?long expireAt = event\.optLong\("expireAt", endAt\);[\s\S]*?setExact\(\s*alarms,\s*expireAt,\s*cancelIntent\(context, event, eventBase \+ 2\)\s*\)/,
   );
-  assert.match(manifest, /android:versionCode="53"/);
+  assert.match(manifest, /android:versionCode="54"/);
   assert.match(manifest, /android:versionName="3\.0\.3"/);
   assert.match(pkg, /"version": "3\.0\.3"/);
 });

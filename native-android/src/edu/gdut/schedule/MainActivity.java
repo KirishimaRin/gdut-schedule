@@ -1455,66 +1455,82 @@ public class MainActivity extends Activity {
                                 };
                                 String activeSort = queryCandidates[0][0];
                                 int activePageSize = 500;
-                                for (int page = 1; page <= 200; page++) {
-                                    JSONObject pageData = null;
-                                    if (page == 1) {
-                                        Exception lastError = null;
-                                        for (String[] candidate : queryCandidates) {
-                                            String sortKey = candidate[0];
-                                            int reqSize = Integer.parseInt(candidate[1]);
-                                            try {
-                                                String response = requestPost(
-                                                    GRADE_API,
-                                                    "xnxqdm=&jhlxdm=&page=" + page
-                                                        + "&rows=" + reqSize
-                                                        + "&sort=" + sortKey
-                                                        + "&order=desc"
-                                                );
-                                                JSONObject parsed = parseJsonObjectResponse(response);
-                                                if (parsed.optJSONArray("rows") == null) {
-                                                    lastError = new IllegalStateException("成绩接口未返回 rows 列表");
-                                                    continue;
-                                                }
-                                                pageData = parsed;
-                                                activeSort = sortKey;
-                                                activePageSize = reqSize;
-                                                break;
-                                            } catch (Exception candidateError) {
-                                                lastError = candidateError;
-                                                String msg = candidateError.getMessage();
-                                                if (msg != null && (msg.contains("登录") || msg.contains("过期") || msg.contains("认证"))) {
-                                                    throw candidateError;
+                                Exception mainGradeError = null;
+                                try {
+                                    for (int page = 1; page <= 200; page++) {
+                                        JSONObject pageData = null;
+                                        if (page == 1) {
+                                            Exception lastError = null;
+                                            for (String[] candidate : queryCandidates) {
+                                                String sortKey = candidate[0];
+                                                int reqSize = Integer.parseInt(candidate[1]);
+                                                try {
+                                                    String response = requestPost(
+                                                        GRADE_API,
+                                                        "xnxqdm=&jhlxdm=&page=" + page
+                                                            + "&rows=" + reqSize
+                                                            + "&sort=" + sortKey
+                                                            + "&order=desc"
+                                                    );
+                                                    JSONObject parsed = parseJsonObjectResponse(response);
+                                                    if (parsed.optJSONArray("rows") == null) {
+                                                        lastError = new IllegalStateException("成绩接口未返回 rows 列表");
+                                                        continue;
+                                                    }
+                                                    pageData = parsed;
+                                                    activeSort = sortKey;
+                                                    activePageSize = reqSize;
+                                                    break;
+                                                } catch (Exception candidateError) {
+                                                    lastError = candidateError;
+                                                    String msg = candidateError.getMessage();
+                                                    if (msg != null && (msg.contains("登录") || msg.contains("过期") || msg.contains("认证"))) {
+                                                        throw candidateError;
+                                                    }
                                                 }
                                             }
+                                            if (pageData == null) {
+                                                throw lastError != null ? lastError : new IllegalStateException("成绩请求失败");
+                                            }
+                                        } else {
+                                            String response = requestPost(
+                                                GRADE_API,
+                                                "xnxqdm=&jhlxdm=&page=" + page
+                                                    + "&rows=" + activePageSize
+                                                    + "&sort=" + activeSort
+                                                    + "&order=desc"
+                                            );
+                                            pageData = parseJsonObjectResponse(response);
                                         }
-                                        if (pageData == null) {
-                                            throw lastError != null ? lastError : new IllegalStateException("成绩请求失败");
+                                        int reportedTotal = pageData.optInt("total", -1);
+                                        if (reportedTotal >= 0) total = reportedTotal;
+                                        JSONArray pageRows = pageData.optJSONArray("rows");
+                                        int pageCount = pageRows == null ? 0 : pageRows.length();
+                                        for (int index = 0; index < pageCount; index++) {
+                                            rows.put(pageRows.get(index));
                                         }
-                                    } else {
-                                        String response = requestPost(
-                                            GRADE_API,
-                                            "xnxqdm=&jhlxdm=&page=" + page
-                                                + "&rows=" + activePageSize
-                                                + "&sort=" + activeSort
-                                                + "&order=desc"
-                                        );
-                                        pageData = parseJsonObjectResponse(response);
+                                        if (pageCount == 0) break;
+                                        if (total >= 0 && rows.length() >= total) break;
+                                        if (total < 0 && pageCount < Math.min(activePageSize, 50)) break;
                                     }
-                                    int reportedTotal = pageData.optInt("total", -1);
-                                    if (reportedTotal >= 0) total = reportedTotal;
-                                    JSONArray pageRows = pageData.optJSONArray("rows");
-                                    int pageCount = pageRows == null ? 0 : pageRows.length();
-                                    for (int index = 0; index < pageCount; index++) {
-                                        rows.put(pageRows.get(index));
+                                } catch (Exception error) {
+                                    String msg = error.getMessage();
+                                    if (msg != null && (msg.contains("登录") || msg.contains("过期") || msg.contains("认证"))) {
+                                        throw error;
                                     }
-                                    if (pageCount == 0) break;
-                                    if (total >= 0 && rows.length() >= total) break;
-                                    if (total < 0 && pageCount < Math.min(activePageSize, 50)) break;
+                                    mainGradeError = error;
                                 }
-                                mergeGradeSplitDetails(rows);
+                                int addedFromDetail = mergeGradeSplitDetails(rows);
+                                if (rows.length() == 0 && mainGradeError != null) {
+                                    throw mainGradeError;
+                                }
+                                int resolvedTotal = Math.max(total >= 0 ? total : rows.length(), rows.length());
+                                if (addedFromDetail > 0 && resolvedTotal < rows.length()) {
+                                    resolvedTotal = rows.length();
+                                }
                                 JSONObject result = new JSONObject();
                                 result.put("rows", rows);
-                                result.put("total", total >= 0 ? total : rows.length());
+                                result.put("total", resolvedTotal);
                                 postEvent("gdut-grades", requestId, true, result.toString(), null);
                             } catch (Exception error) {
                                 String message = error.getMessage();
@@ -1533,8 +1549,25 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void mergeGradeSplitDetails(JSONArray gradeRows) {
-        if (gradeRows == null || gradeRows.length() == 0) return;
+    private static boolean isMaskedGradeScore(String raw) {
+        if (raw == null) return true;
+        String text = raw.trim();
+        if (text.isEmpty()) return true;
+        if (text.equals("-") || text.equals("--") || text.equals("—") || text.matches("^\\*+$")) {
+            return true;
+        }
+        return text.contains("评教")
+            || text.contains("评价")
+            || text.contains("隐藏")
+            || text.contains("未公开")
+            || text.contains("待公布")
+            || text.contains("待审核")
+            || text.contains("未注册");
+    }
+
+    private int mergeGradeSplitDetails(JSONArray gradeRows) {
+        if (gradeRows == null) return 0;
+        int addedCount = 0;
         try {
             JSONArray detailRows = new JSONArray();
             int total = -1;
@@ -1560,7 +1593,7 @@ public class MainActivity extends Activity {
                             // Try smaller page size fallback.
                         }
                     }
-                    if (pageData == null) return;
+                    if (pageData == null) return 0;
                 } else {
                     String response = requestPost(
                         GRADE_DETAIL_API,
@@ -1580,16 +1613,16 @@ public class MainActivity extends Activity {
                 if (total >= 0 && detailRows.length() >= total) break;
                 if (total < 0 && pageCount < Math.min(pageSize, 50)) break;
             }
-            if (detailRows.length() == 0) return;
+            if (detailRows.length() == 0) return 0;
 
-            java.util.HashMap<String, JSONObject> byCode = new java.util.HashMap<>();
-            java.util.HashMap<String, JSONObject> byCourse = new java.util.HashMap<>();
+            java.util.HashMap<String, Integer> byCode = new java.util.HashMap<>();
+            java.util.HashMap<String, Integer> byCourse = new java.util.HashMap<>();
             for (int i = 0; i < detailRows.length(); i++) {
                 JSONObject detail = detailRows.optJSONObject(i);
                 if (detail == null) continue;
                 String cjdm = detail.optString("cjdm", "").trim();
                 if (!cjdm.isEmpty() && !byCode.containsKey(cjdm)) {
-                    byCode.put(cjdm, detail);
+                    byCode.put(cjdm, i);
                 }
                 String fallbackKey =
                     detail.optString("xnxqdm", "").trim()
@@ -1598,27 +1631,35 @@ public class MainActivity extends Activity {
                         + "|"
                         + detail.optString("kcmc", "").trim();
                 if (!fallbackKey.equals("||") && !byCourse.containsKey(fallbackKey)) {
-                    byCourse.put(fallbackKey, detail);
+                    byCourse.put(fallbackKey, i);
                 }
             }
 
+            java.util.HashSet<Integer> matchedDetailIndices = new java.util.HashSet<>();
             String[] splitKeys = {
                 "cj1", "bl1", "cj2", "bl2", "cj3", "bl3", "cj4", "bl4", "lcjteaxm", "cjsj",
             };
-            for (int i = 0; i < gradeRows.length(); i++) {
+            String[] backfillKeys = {
+                "xf", "zxs", "ksxzmc", "xnxqmc", "cjbzmc",
+            };
+            int initialMainCount = gradeRows.length();
+            for (int i = 0; i < initialMainCount; i++) {
                 JSONObject row = gradeRows.optJSONObject(i);
                 if (row == null) continue;
                 String cjdm = row.optString("cjdm", "").trim();
-                JSONObject match = !cjdm.isEmpty() ? byCode.get(cjdm) : null;
-                if (match == null) {
+                Integer matchIdx = !cjdm.isEmpty() ? byCode.get(cjdm) : null;
+                if (matchIdx == null) {
                     String fallbackKey =
                         row.optString("xnxqdm", "").trim()
                             + "|"
                             + row.optString("kcbh", "").trim()
                             + "|"
                             + row.optString("kcmc", "").trim();
-                    match = byCourse.get(fallbackKey);
+                    matchIdx = byCourse.get(fallbackKey);
                 }
+                if (matchIdx == null) continue;
+                matchedDetailIndices.add(matchIdx);
+                JSONObject match = detailRows.optJSONObject(matchIdx);
                 if (match == null) continue;
                 for (String key : splitKeys) {
                     String val = match.optString(key, "").trim();
@@ -1626,10 +1667,43 @@ public class MainActivity extends Activity {
                         row.put(key, val);
                     }
                 }
+                for (String key : backfillKeys) {
+                    String val = match.optString(key, "").trim();
+                    if (!val.isEmpty() && row.optString(key, "").trim().isEmpty()) {
+                        row.put(key, val);
+                    }
+                }
+                String mainScore = row.optString("zcj", "").trim();
+                String detailScore = match.optString("zcj", "").trim();
+                if (isMaskedGradeScore(mainScore)) {
+                    // Main record is masked (e.g. pending evaluation); clear any placeholder cjjd like "0".
+                    row.put("cjjd", "");
+                    if (!isMaskedGradeScore(detailScore)) {
+                        row.put("zcj", detailScore);
+                        row.put("_scoreSource", "apply");
+                    }
+                }
+            }
+
+            // Append courses hidden from main grade list (e.g. pending teacher evaluation)
+            // that are still visible in the review-application detail endpoint.
+            for (int i = 0; i < detailRows.length(); i++) {
+                if (matchedDetailIndices.contains(i)) continue;
+                JSONObject detail = detailRows.optJSONObject(i);
+                if (detail == null) continue;
+                String courseName = detail.optString("kcmc", "").trim();
+                if (courseName.isEmpty()) continue;
+                JSONObject clone = new JSONObject(detail.toString());
+                if (!isMaskedGradeScore(clone.optString("zcj", ""))) {
+                    clone.put("_scoreSource", "apply");
+                }
+                gradeRows.put(clone);
+                addedCount += 1;
             }
         } catch (Exception ignored) {
             // Split-score details are best-effort; never fail main grade sync.
         }
+        return addedCount;
     }
 
     private void importBackgroundMedia(String requestId, Uri source) {

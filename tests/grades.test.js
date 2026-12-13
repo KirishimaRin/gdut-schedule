@@ -2,10 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   calculateWeightedGpa,
+  estimateGpaFromScore,
+  estimateScoreFromSplits,
   filterGradesByNature,
   formatGradeGpa,
   gradeNature,
   groupGradesBySemester,
+  isHiddenGradeScore,
   normalizeGrades,
   parseGradeResponse,
   summarizeGradeData,
@@ -336,4 +339,91 @@ test("classifies required vs elective courses and calculates separate GPAs", () 
   assert.equal(formatGradeGpa(requiredSummary.cumulative.gpa), "3.700");
   assert.equal(electiveSummary.courseCount, 2);
   assert.equal(formatGradeGpa(electiveSummary.cumulative.gpa), "4.400");
+});
+
+test("estimates score and GPA from split scores when main score is hidden or pending evaluation", () => {
+  assert.equal(isHiddenGradeScore(""), true);
+  assert.equal(isHiddenGradeScore("未评教"), true);
+  assert.equal(isHiddenGradeScore("***"), true);
+  assert.equal(isHiddenGradeScore("88"), false);
+
+  const parsed = parseGradeResponse(
+    JSON.stringify({
+      rows: [
+        // Case 1: Main score masked ("未评教") even with placeholder cjjd="0", detail splits complete (20% + 20% + 60% = 100%)
+        // 96*0.2 + 95*0.2 + 80*0.6 = 19.2 + 19 + 48 = 86.2 -> 86 -> GPA 3.6
+        row({
+          cjdm: "U1",
+          kcmc: "现代通信网",
+          zcj: "未评教",
+          cjjd: "0",
+          xf: "2.0",
+          cj1: "96",
+          bl1: "20",
+          cj2: "95",
+          bl2: "20",
+          cj4: "80",
+          bl4: "60",
+        }),
+        // Case 2: Recovered from review-application endpoint (has zcj, no cjjd)
+        row({
+          cjdm: "U2",
+          kcmc: "数字图像处理",
+          zcj: "92",
+          cjjd: "",
+          xf: "3.0",
+          _scoreSource: "apply",
+          cj1: "95",
+          bl1: "30",
+          cj4: "91",
+          bl4: "70",
+        }),
+        // Case 3: Partial splits only (30% usual score recorded, final missing) -> must NOT fabricate total score
+        row({
+          cjdm: "U3",
+          kcmc: "编译原理",
+          zcj: "",
+          cjjd: "",
+          xf: "3.0",
+          cj1: "90",
+          bl1: "30",
+        }),
+      ],
+      total: 3,
+    }),
+  );
+
+  const [estimatedCourse, applyCourse, partialCourse] = parsed.grades;
+  assert.equal(estimatedCourse.score, "86");
+  assert.equal(estimatedCourse.scoreSource, "estimated");
+  assert.equal(estimatedCourse.gpa, 3.6);
+  assert.equal(estimatedCourse.gpaEstimated, true);
+
+  assert.equal(applyCourse.score, "92");
+  assert.equal(applyCourse.scoreSource, "apply");
+  assert.equal(applyCourse.gpa, 4.2);
+  assert.equal(applyCourse.gpaEstimated, true);
+
+  assert.equal(partialCourse.score, "");
+  assert.equal(partialCourse.scoreSource, "");
+  assert.equal(partialCourse.gpa, null);
+  assert.equal(partialCourse.gpaEstimated, false);
+
+  // Survives cache reload via normalizeGrades
+  const reloaded = normalizeGrades(JSON.parse(JSON.stringify(parsed.grades)));
+  assert.equal(reloaded[0].scoreSource, "estimated");
+  assert.equal(reloaded[0].gpaEstimated, true);
+  assert.equal(reloaded[1].scoreSource, "apply");
+  assert.equal(reloaded[1].gpaEstimated, true);
+
+  // Weighted GPA includes U1 (3.6 * 2) and U2 (4.2 * 3) = (7.2 + 12.6) / 5 = 3.96
+  const summary = summarizeGradeData(reloaded);
+  assert.equal(summary.cumulative.includedCount, 2);
+  assert.equal(formatGradeGpa(summary.cumulative.gpa), "3.960");
+
+  // Helper edge cases
+  assert.equal(estimateScoreFromSplits([{ score: "90", ratio: 30 }]), null);
+  assert.equal(estimateGpaFromScore("55"), 0);
+  assert.equal(estimateGpaFromScore("优秀"), 4.5);
+  assert.equal(estimateGpaFromScore("通过"), null);
 });
