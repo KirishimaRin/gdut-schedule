@@ -117,8 +117,8 @@ test("exam schedule uses the native POST bridge and a truthful empty state", asy
   assert.match(bundler, /readFile\(join\(appDir, "src", "exams\.js"\), "utf8"\)/);
   assert.match(bundler, /examsBundle/);
   assert.match(manifest, /android:versionCode="54"/);
-  assert.match(manifest, /android:versionName="3\.0\.3"/);
-  assert.match(pkg, /"version": "3\.0\.3"/);
+  assert.match(manifest, /android:versionName="3\.0\.3\.1"/);
+  assert.match(pkg, /"version": "3\.0\.3\.1"/);
 });
 
 test("exam cards stay compact until details open and sync onto the timetable", async () => {
@@ -390,7 +390,7 @@ test("focus notification keeps the confirmed island payload and one left icon", 
   // the promoted-ongoing flag and HyperOS never routes the notification to the
   // island. Dropping this permission is exactly what removed the island.
   assert.match(manifest, /android:versionCode="54"/);
-  assert.match(manifest, /android:versionName="3\.0\.3"/);
+  assert.match(manifest, /android:versionName="3\.0\.3\.1"/);
   assert.match(manifest, /android\.permission\.POST_PROMOTED_NOTIFICATIONS/);
 
   // The exact MIUI focus template that rendered on the device.
@@ -959,8 +959,8 @@ test("v2.17 uses a dedicated background adjuster for gestures and draft persiste
     /long notifyAt = event\.optLong\("notifyAt", startAt - LEAD_MS\);[\s\S]*?long expireAt = event\.optLong\("expireAt", endAt\);[\s\S]*?setExact\(\s*alarms,\s*expireAt,\s*cancelIntent\(context, event, eventBase \+ 2\)\s*\)/,
   );
   assert.match(manifest, /android:versionCode="54"/);
-  assert.match(manifest, /android:versionName="3\.0\.3"/);
-  assert.match(pkg, /"version": "3\.0\.3"/);
+  assert.match(manifest, /android:versionName="3\.0\.3\.1"/);
+  assert.match(pkg, /"version": "3\.0\.3\.1"/);
 });
 
 test("startup defers hidden views and expensive scheduler work", async () => {
@@ -1311,7 +1311,7 @@ test("permission guide exposes 4 required background checks, OEM intents, Scheme
   assert.match(main, /protected void onNewIntent\(Intent intent\)/);
   assert.match(widgetStore, /!tasksTruncated \|\| remaining\.length\(\) == 0/);
   assert.match(examsView, /state\.officialExams\.length > 0/);
-  assert.match(lockfile, /"version": "3\.0\.3"/);
+  assert.match(lockfile, /"version": "3\.0\.3\.1"/);
 
   // Guard against requestId format drift between JS refreshFocusStatus and MainActivity regex.
   const requestIdRegexMatch = main.match(

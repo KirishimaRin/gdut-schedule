@@ -1,6 +1,6 @@
 {
   "name": "gdut-schedule",
-  "version": "3.0.3",
+  "version": "3.0.3.1",
   "private": true,
   "description": "A local-first Android timetable viewer for GDUT students.",
   "type": "module",

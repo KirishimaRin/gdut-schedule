@@ -48,8 +48,14 @@ final class AppUpdateHelper {
     private static final String REPO_RELEASES_PAGE =
         "https://github.com/Qiudoumd/gdut-schedule/releases/latest";
     private static final String[] VERSION_JSON_SOURCES = {
+        "https://ghfast.top/https://raw.githubusercontent.com/Qiudoumd/gdut-schedule/main/version.json",
         "https://cdn.jsdelivr.net/gh/Qiudoumd/gdut-schedule@main/version.json",
         "https://fastly.jsdelivr.net/gh/Qiudoumd/gdut-schedule@main/version.json",
+    };
+    private static final String[] VERSION_JSON_LABELS = {
+        "国内加速源 (实时)",
+        "国内 CDN (jsDelivr)",
+        "备用 CDN (Fastly)",
     };
     private static final String GITHUB_LATEST_API =
         "https://api.github.com/repos/Qiudoumd/gdut-schedule/releases/latest";
@@ -87,7 +93,7 @@ final class AppUpdateHelper {
                 JSONObject json = new JSONObject(body);
                 return buildResultFromVersionJson(
                     json,
-                    i == 0 ? "国内 CDN (jsDelivr)" : "备用 CDN (Fastly)",
+                    VERSION_JSON_LABELS[i],
                     currentCode,
                     currentName
                 );
@@ -602,7 +608,7 @@ final class AppUpdateHelper {
         String b = cleanVersionTag(bRaw);
         int[] aParts = parseNumericParts(a);
         int[] bParts = parseNumericParts(b);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             if (aParts[i] != bParts[i]) {
                 return Integer.compare(aParts[i], bParts[i]);
             }
@@ -619,11 +625,11 @@ final class AppUpdateHelper {
     }
 
     private static int[] parseNumericParts(String ver) {
-        int[] out = new int[] { 0, 0, 0 };
+        int[] out = new int[] { 0, 0, 0, 0 };
         if (ver == null) return out;
         String numeric = ver.replaceAll("[^0-9.].*$", "");
         String[] parts = numeric.split("\\.");
-        for (int i = 0; i < Math.min(3, parts.length); i++) {
+        for (int i = 0; i < Math.min(4, parts.length); i++) {
             try {
                 out[i] = Integer.parseInt(parts[i]);
             } catch (Exception ignored) {}
